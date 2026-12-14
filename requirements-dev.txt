@@ -1,0 +1,11 @@
+# Исследования, ноутбуки, бэктест и тесты: всё, что нужно на занятиях.
+#   pip install -r requirements-dev.txt
+-r requirements.txt
+pyarrow==26.0.1
+scipy==1.17.1
+statsmodels==0.15.0
+scikit-learn==1.9.1
+plotly==7.2.0
+matplotlib==3.11.2
+pytest==9.1.1
+jupyterlab==4.6.7

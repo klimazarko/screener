@@ -1,0 +1,44 @@
+# config.yaml: всё, что меняется без правки кода.
+# Занятие 1 (слайд 59), занятие 3 (слайд 33), занятие 4 (слайд 39), занятие 8.
+
+tickers: [SBER, GAZP, LKOH]
+loop_seconds: 5
+capital: 1000000                 # стартовый капитал песочницы, руб.
+history_start: "2024-01-01"      # с какой даты брать дневные свечи для признаков
+state_file: state/state.json     # папка state подключена томом в docker-compose.yml
+
+risk:
+  risk_per_trade_pct: 1.0      # риск на одну сделку, % капитала
+  stop_atr_mult: 2.0           # стоп = вход − 2 × ATR(14)
+  max_position_pct: 20.0       # одна бумага не больше 20% капитала
+  max_exposure_pct: 60.0       # все позиции не больше 60% капитала
+  max_daily_loss_pct: 2.0      # аварийный выключатель
+  max_trades_per_hour: 20      # защита от зацикливания
+  allow_add_to_loser: false    # запрет усреднения против позиции
+
+strategy:                      # направленное правило, занятие 4
+  fast: 20
+  slow: 50
+  rsi_max: 70
+  atr_pct_max: 0.04
+
+pair:                          # правило для пары, занятие 4
+  a: SBER
+  b: SBERP
+  beta: 1.0                    # коэффициент хеджа из notebook_05
+  window: 60
+  z_in: 2.0
+  z_out: 0.5
+  z_stop: 3.0
+
+donchian:                      # пробой канала, занятие 6
+  n_in: 20
+  n_out: 10
+  atr_pct_max: 0.04
+
+stop_rules:                    # критерий остановки записан до запуска, занятие 5
+  min_avg_trade_bp: 5          # средняя сделка на 50 сделках не ниже порога
+
+backtest:
+  fee: 0.0005
+  slip_bp: 5                   # проскальзывание в тесте, с ним сверяется сводка дня
