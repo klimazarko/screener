@@ -1,0 +1,4 @@
+{
+  "cleanUrls": true,
+  "redirects": [{ "source": "/dividends", "destination": "/", "permanent": false }]
+}
