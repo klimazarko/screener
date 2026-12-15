@@ -1,12 +1,12 @@
-"""pairs_data.py: база истории для скринера пар (занятие 2, практика «база истории»).
+"""pairs_data.py: база истории для скринера пар.
 
-Правила занятия 2, которые здесь выполняются:
-  список бумаг берём у биржи и сохраняем с датой в имени (слайд 35-36)
-  один parquet на бумагу, проверка check() при каждой выгрузке (слайд 37)
-  сырая и скорректированная версии хранятся отдельно (слайды 28, 41)
-  папка базы с версией data_v1, рядом описание базы (слайд 40)
+Правила работы с данными:
+  список бумаг берём у биржи и сохраняем с датой в имени
+  один parquet на бумагу, проверка check() при каждой выгрузке
+  сырая и скорректированная версии хранятся отдельно
+  папка базы с версией (data_v1), рядом описание базы
   скачок больше 30% не удаляем молча: корректируем сплит или исключаем
-  бумагу с указанием причины (слайды 37, 39)
+  бумагу с указанием причины
 """
 from datetime import date
 from itertools import combinations
@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from feed import INDEX_BASE, adjust_splits, build_base, check, securities
+from moex import INDEX_BASE, adjust_splits, build_base, check, securities
 
 PRICE_COLS = ["open", "high", "low", "close"]
 
@@ -25,7 +25,7 @@ PRICE_COLS = ["open", "high", "low", "close"]
 def exchange_list(cfg):
     """Последний сохранённый список бумаг TQBR (universe_ГГГГ-ММ-ДД.csv).
 
-    Нет файла (учебные данные): список равен бумагам из папки с сырыми данными.
+    Нет файла: список равен бумагам из папки с сырыми данными.
     """
     base = Path(cfg["base_folder"])
     files = sorted(base.glob("universe_*.csv"))
@@ -58,7 +58,7 @@ def download(cfg):
     """Одна команда пересобирает базу: список биржи, свечи бумаг и индекса."""
     base, raw = Path(cfg["base_folder"]), Path(cfg["raw_folder"])
     raw.mkdir(parents=True, exist_ok=True)
-    secs = securities()                                 # функция занятия 2
+    secs = securities()
     secs.to_csv(base / f"universe_{date.today()}.csv", index=False)
     pairs = candidate_pairs(cfg, secs["SECID"])
     tickers = sorted({t for p in pairs for t in p})
@@ -70,7 +70,7 @@ def download(cfg):
 # 3. Корректировка и описание базы -----------------------------------------
 
 def adjust_dividends(df, divs):
-    """Цены до отсечки умножаем на k = 1 - D/P (занятие 2, слайд 28).
+    """Цены до отсечки умножаем на k = 1 - D/P.
 
     P берём на последний день торгов перед отсечкой. Объём не меняется.
     divs: строки dividends.csv одной бумаги (date = дата закрытия реестра, amount).
@@ -128,7 +128,7 @@ def prepare_base(cfg, tickers):
         df = df[~df.index.duplicated()].sort_index()
         splits = cfg.get("splits", {}).get(t)
         if splits:
-            df = adjust_splits(df, splits)              # функция занятия 2
+            df = adjust_splits(df, splits)
             row["сплиты"] = "; ".join(f"{d} {k}:1" for d, k in splits)
         if divs is not None:
             df, used = adjust_dividends(df, divs[divs["ticker"] == t])
@@ -169,7 +169,7 @@ def md_table(df):
 
 
 def describe_base(cfg, table, list_source):
-    """README базы: источник, период, часовой пояс, исключения (слайд 40)."""
+    """README базы: источник, период, часовой пояс, исключения."""
     lines = [f"# Описание базы {Path(cfg['base_folder']).name}", "",
              f"- источник: {cfg.get('source', 'MOEX ISS, режим TQBR, дневные свечи')}",
              f"- список бумаг: {list_source}",

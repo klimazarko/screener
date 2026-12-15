@@ -12,7 +12,6 @@
   pairs_screener.py   этот файл: уровни сигнала, бизнес-план, таблица, график
 
 Запуск (Terminal, из папки проекта):
-  python pairs_screener.py --demo              учебные данные make_demo_data.py
   python pairs_screener.py --download          выгрузить базу с MOEX и проверить
   python pairs_screener.py                     проверить уже выгруженную базу
   python pairs_screener.py --plot SBER SBERP   график спреда и Z с сигналами
@@ -25,8 +24,8 @@ import yaml
 from pairs_backtest import param_map, run_window, stats, walk_forward_pair
 from pairs_data import (candidate_pairs, describe_base, download, exchange_list,
                         load_index, prepare_base)
-from pairs_research import event_study_z, market_beta, recent_link, zscore
-from research import adf_pvalue
+from pairs_research import (adf_pvalue, event_study_z, market_beta,
+                            recent_link, zscore)
 from unit_economics import unit_economics
 
 LEVELS = ["—", "Базовый", "Хороший", "Отличный", "Топовый"]
@@ -104,7 +103,7 @@ def screen_pair(a, b, prices, cfg, index_close=None):
 
 
 def kelly_half(trades):
-    """Половина Келли f* = p - q/b (лекция «Размер ставки»).
+    """Половина Келли f* = p - q/b.
 
     p доля прибыльных сделок, b средний выигрыш к среднему проигрышу.
     """
@@ -171,7 +170,7 @@ def signal_text(r, s):
     return f"купить {r['a']}, продать {r['b']} ({lots})"
 
 
-# 3. Бизнес-план: три прогона (занятие 1, слайды 17-18) ----------------------
+# 3. Бизнес-план: три прогона ----------------------------------------------
 
 def business_plan(r, cfg):
     s, bp = cfg["screener"], cfg["business"]
@@ -213,7 +212,7 @@ def run(cfg):
 
 
 def plot_pair(a, b, cfg, path=None):
-    """Спред и Z с отметками сделок: график до бэктеста (занятие 2, слайд 48)."""
+    """Спред и Z с отметками сделок: график до бэктеста."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -256,15 +255,13 @@ SHORT = ["a", "b", "уровень", "почему_не_выше", "сигнал
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
-    args.add_argument("--demo", action="store_true", help="учебные данные")
     args.add_argument("--download", action="store_true",
                       help="сначала выгрузить базу с MOEX ISS")
     args.add_argument("--config", default="screener.yaml")
     args.add_argument("--plot", nargs=2, metavar=("A", "B"))
     args = args.parse_args()
 
-    cfg = yaml.safe_load(open("screener_demo.yaml" if args.demo else args.config,
-                              encoding="utf-8"))
+    cfg = yaml.safe_load(open(args.config, encoding="utf-8"))
     if args.download:
         download(cfg)
     if args.plot:

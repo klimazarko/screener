@@ -59,7 +59,7 @@
       const cs = j.candles, ib = cs.columns.indexOf('begin'), ic = cs.columns.indexOf('close'), iv = cs.columns.indexOf('volume');
       if (!cs.data.length) break;
       for (const r of cs.data) fresh.push([String(r[ib]).slice(0, 10), +r[ic], iv >= 0 ? +r[iv] : 0]);
-      start += cs.data.length;                      // как feed.candles курса: до пустой страницы
+      start += cs.data.length;                      // листаем страницы до пустой
     }
     const m = new Map(rows.map(r => [r[0], r]));
     for (const r of fresh) m.set(r[0], r);

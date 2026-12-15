@@ -1,13 +1,11 @@
 """pairs_backtest.py: правила пары и честный бэктест.
 
-Источники:
-  правила z_in / z_out / z_stop                  strategy.PairStrategy, PDF стратегии
-  выход по времени через 3-4 полураспада         лекция «Пары и z-score»
-  pos = sig.shift(1), издержки на смене позиции  notebook_06, vector_sharpe
-  4 операции на круг                             лекция, «Издержки»
-  leak_test: сдвиг на бар, падение > 50%         backtest.leak_test
-  walk_forward: 2 года подбор, 1 год проверка    notebook_06
-  метрики                                        metrics.py, лекция Диденко
+Правила: вход при |Z| от z_in, выход при возврате к z_out, стоп при z_stop,
+выход по времени через несколько полураспадов.
+Позиция сдвинута на день (сигнал вчера, позиция сегодня), издержки
+считаются на каждой смене позиции, 4 операции на круг.
+Проверки: тест на заглядывание (сдвиг на бар), walk-forward (2 года подбор,
+1 год проверка), карта параметров.
 """
 import numpy as np, pandas as pd
 
@@ -57,7 +55,7 @@ def signals(z, z_in, z_out, z_stop, max_days):
 def backtest_pair(la, lb, beta, z, s, max_days, cost_mult=1.0, lag=1):
     """Дневной бэктест пары.
 
-    Позиция сдвинута на lag баров: сигнал вчера, позиция сегодня (notebook_06).
+    Позиция сдвинута на lag баров: сигнал вчера, позиция сегодня.
     Капитал делится на ноги как 1 : β, β не меняется внутри сделки.
     Издержки: каждая операция стоит fee + slip от объёма ноги. На входе
     две операции (обе ноги), на выходе ещё две: всего 2 x (fee + slip)
@@ -88,7 +86,7 @@ def backtest_pair(la, lb, beta, z, s, max_days, cost_mult=1.0, lag=1):
 
 
 def stats(net, trades):
-    """Метрики из metrics.py и лекции Диденко, на дневных доходностях пары."""
+    """Метрики на дневных доходностях пары."""
     equity = (1 + net).cumprod()
     dd = equity / equity.cummax() - 1
     years = len(net) / 252
@@ -142,7 +140,7 @@ def run_window(la, lb, fit, test, s, cost_mult=1.0, lag=1):
 
 
 def walk_forward_pair(la, lb, s, years_fit=2):
-    """Как walk_forward в notebook_06: два года подбор, следующий год проверка."""
+    """Walk-forward: два года подбор, следующий год проверка."""
     rows, yr = [], la.index.year
     for y in range(yr.min() + years_fit, yr.max() + 1):
         fit = (yr >= y - years_fit) & (yr < y)
@@ -160,7 +158,7 @@ def walk_forward_pair(la, lb, s, years_fit=2):
 
 
 def param_map(la, lb, fit, test, s, z_ins=(1.5, 2.0, 2.5), z_outs=(0.0, 0.5, 1.0)):
-    """Карта параметров (notebook_06): устойчивый результат выглядит плато,
+    """Карта параметров: устойчивый результат выглядит плато,
     одинокий пик описывает шум. Возвращает итог теста в % по сетке."""
     grid = {}
     for zi in z_ins:

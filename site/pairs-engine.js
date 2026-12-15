@@ -127,7 +127,7 @@
     return pv[3];
   }
 
-  // ---------- research.half_life курса ----------
+  // ---------- полураспад спреда ----------
   function halfLife(s) {
     const lag = s.slice(0, -1), d = []; for (let i = 1; i < s.length; i++) d.push(s[i] - s[i - 1]);
     const phi = slope(lag, d);
@@ -167,7 +167,7 @@
     }
     return {bars: out, used};
   }
-  // feed.check курса
+  // проверка свечей: дубликаты, нулевые цены, скачки, пропуски
   function check(bars) {
     const pr = [];
     const seen = new Set(); let dup = false; for (const b of bars) { if (seen.has(b.d)) dup = true; seen.add(b.d); }
@@ -490,7 +490,7 @@
     const lots = 'на 1 акцию ' + r.a + ' ' + r.h_shares + ' акций ' + r.b;
     return z > 0 ? 'продать ' + r.a + ', купить ' + r.b + ' (' + lots + ')' : 'купить ' + r.a + ', продать ' + r.b + ' (' + lots + ')';
   }
-  // unit_economics.py курса (занятие 1, слайд 17)
+  // юнит-экономика: маржа, годовая доходность, безубыточный капитал
   function unitEconomics(edge, cost, risk, n, share, fixed, capital) {
     const margin = edge - cost - risk, annual = margin / 1e4 * share * n, gross = annual * capital;
     return {margin_bp: margin, annual_pct: pyRound(annual * 100, 2), result_rub: pyRound(gross), net_rub: pyRound(gross - fixed),

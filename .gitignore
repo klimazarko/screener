@@ -1,24 +1,17 @@
-# секреты никогда не попадают в репозиторий (занятие 1, слайды 55-56)
+# секреты не попадают в репозиторий
 .env
 .env.*
-!.env.example
 
-# то, что код создаёт сам при запуске
-state/
-state.json
-logs/
-data/
-data_v1/
+# то, что код создаёт при запуске
+/data/
+/data_v1/
 screener_result.csv
-sber_daily.csv
 universe_*.csv
-report_*.png
 pair_*.png
 
 # служебное
 __pycache__/
 .pytest_cache/
-.ipynb_checkpoints/
 .venv/
 node_modules/
 .vercel/

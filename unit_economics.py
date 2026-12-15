@@ -1,4 +1,4 @@
-"""unit_economics.py: калькулятор бизнес-плана стратегии (занятие 1, слайд 17)."""
+"""unit_economics.py: калькулятор бизнес-плана стратегии."""
 
 
 def unit_economics(edge_bp, cost_bp, risk_bp, trades_per_year,

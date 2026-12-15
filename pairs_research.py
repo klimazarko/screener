@@ -1,16 +1,34 @@
 """pairs_research.py: исследование пары до стратегии.
 
-Источники:
-  research.find_pairs, half_life, adf_pvalue     занятие 4 (поиск пар)
-  research.event_study                           занятие 2, слайд 44
-  ADF и KPSS, два теста на стационарность        лекция Диденко
-  пропорция, окно, три ловушки Z, полураспад     лекция «Пары и z-score»
+Связь пары (ADF и KPSS, полураспад, β), Z-score, событийный анализ,
+бета спреда к рынку и проверка, жива ли связь сейчас.
 """
 import warnings
 
 import numpy as np, pandas as pd
 
-from research import adf_pvalue, half_life
+
+
+def half_life(spread):
+    """Полураспад спреда в днях. Если возврата нет, бесконечность."""
+    lag = spread.shift(1).dropna()
+    delta = spread.diff().dropna()
+    phi = np.polyfit(lag, delta, 1)[0]          # delta = phi * lag + c
+    return -np.log(2) / phi if phi < 0 else np.inf
+
+
+def adf_pvalue(series):
+    """p-value теста ADF: гипотеза «ряд не возвращается к среднему».
+
+    Обёртка работает и в старых версиях statsmodels, где функция
+    возвращает кортеж, и в новых, где возвращается объект.
+    """
+    from statsmodels.tsa.stattools import adfuller
+    try:
+        res = adfuller(series, result_object=False)
+    except TypeError:                                 # старые версии statsmodels
+        res = adfuller(series)
+    return res[1] if isinstance(res, tuple) else res.pvalue
 
 
 def kpss_pvalue(series):
@@ -27,11 +45,11 @@ def kpss_pvalue(series):
 
 
 def fit_pair(la, lb, beta_short_days):
-    """Связь пары на обучающем окне, как research.find_pairs.
+    """Связь пары на окне подбора.
 
     β из регрессии логарифмов: пропорция в деньгах, а не в штуках.
-    β на коротком окне считаем для сравнения: лекция предупреждает,
-    что короткое окно шумит и торговать по нему нельзя.
+    β на коротком окне считаем только для сравнения: короткое окно шумит,
+    торговать по нему нельзя.
     """
     beta = np.polyfit(lb, la, 1)[0]
     spread = la - beta * lb
@@ -44,12 +62,12 @@ def fit_pair(la, lb, beta_short_days):
 
 
 def z_window(hl, s):
-    """Окно Z в несколько полураспадов, в пределах 20..40 дней (лекция)."""
+    """Окно Z в несколько полураспадов, в пределах 20..40 дней."""
     return int(np.clip(round(s["z_window_hl"] * hl), s["z_window_min"], s["z_window_max"]))
 
 
 def zscore(spread, window, sigma_floor):
-    """Три ловушки из лекции.
+    """Z-score спреда. Три правила, чтобы не обмануть себя.
 
     1. Сегодня не входит в окно: среднее и σ сдвинуты на день (shift(1)).
     2. Спред считается на одной β, её не пересчитываем внутри окна.
@@ -61,7 +79,7 @@ def zscore(spread, window, sigma_floor):
 
 
 def event_study_z(spread, z, z_in, horizon, beta):
-    """Событийный анализ в формате research.event_study (занятие 2, слайд 44).
+    """Событийный анализ: что делает спред после того, как Z дошёл до порога.
 
     Событие: день, когда |Z| впервые за серию дошёл до z_in.
     Результат: как сдвинулся спред за horizon дней в сторону среднего,
@@ -92,7 +110,7 @@ def market_beta(la, lb, beta, index_close):
     """Бета спреда к индексу: правильная пропорция убирает рынок.
 
     Близко к нулю: позиция рыночно-нейтральна. Далеко от нуля: в позиции
-    осталась часть движения рынка (лекция, опрос 2, вопрос 2).
+    осталась часть движения рынка.
     """
     if index_close is None:
         return np.nan
@@ -107,8 +125,7 @@ def market_beta(la, lb, beta, index_close):
 def recent_link(la, lb, beta, days):
     """Жива ли связь сейчас: ADF и полураспад на последних days днях.
 
-    Рост полураспада лекция называет ранним признаком того, что связь
-    слабеет. Это и есть регулярная проверка гипотезы.
+    Рост полураспада это ранний признак того, что связь слабеет.
     """
     spread = (la - beta * lb).tail(days)
     return adf_pvalue(spread), half_life(spread)

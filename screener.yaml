@@ -1,6 +1,6 @@
 # screener.yaml: скринер на настоящих данных MOEX
 # база пересобирается одной командой: python pairs_screener.py --download
-base_folder: data_v1             # версия базы в имени папки (занятие 2, слайд 40)
+base_folder: data_v1             # версия базы в имени папки
 raw_folder: data_v1/raw          # сырые свечи с ISS
 adj_folder: data_v1/adj          # с поправкой на сплиты и дивиденды
 start: "2022-06-01"              # после закрытия биржи весной 2022 года
