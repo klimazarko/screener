@@ -15,6 +15,7 @@
 | `screener.yaml` | настройки: пары, пороги, издержки |
 | `dividends.csv` | дивиденды: бумага, дата отсечки, сумма на акцию |
 | `tests/test_pairs_screener.py` | 21 тест на реальных свечах MOEX |
+| `tests/test_real_data_only.py` | 2 теста-сторожа: в коде нет генерации случайных или демо-данных, снимок свечей настоящий |
 | `tools/parity.js` | сверка движка сайта с Python |
 | `tools/make_snapshot.py`, `tools/make_parity_case.py` | обновление снимка свечей и эталонов сверки |
 
@@ -24,7 +25,7 @@
 
 ```bash
 pip install -r requirements-dev.txt          # один раз
-pytest                                       # 21 тест на реальных данных
+pytest                                       # 23 теста, все на реальных данных
 python pairs_screener.py --download          # собрать базу data_v1 с MOEX и проверить пары
 python pairs_screener.py                     # повторная проверка без выгрузки
 python pairs_screener.py --plot SBER SBERP   # график спреда и Z с сигналами
