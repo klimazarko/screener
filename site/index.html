@@ -315,7 +315,7 @@ body.replay .rp-leg{display:inline!important}
       <li>Z-score: окно 3 полураспада (20–40 дней), сегодня в окно не входит, у σ нижняя граница.</li>
       <li>Событийный анализ на подборе, затем бэктест на оставшихся 40%: вход ±z_in, выход ±z_out, стоп ±z_stop, выход через 4 полураспада, 4 операции издержек на круг.</li>
       <li>Издержки ×2, leak-тест (сдвиг на бар), walk-forward (2 года подбор, 1 год проверка), связь за последний год.</li>
-      <li>Уровни: каждый следующий включает условия предыдущего. Уже в «Базовом» нужны оборот слабой ноги не ниже порога и возможность шорта по обеим ногам. Сегодняшний Z и пропорция считаются на β подбора, как весь бэктест. Бумаги с остановкой торгов дольше 30 дней исключаются. Расчёт совпадает с Python-скринером pairs_screener.py.</li>
+      <li>Уровни: каждый следующий включает условия предыдущего. Уже в «Базовом» нужны оборот менее ликвидной бумаги пары не ниже порога и возможность шорта по обеим ногам. Сегодняшний Z и пропорция считаются на β подбора, как весь бэктест. Бумаги с остановкой торгов дольше 30 дней исключаются. Расчёт совпадает с Python-скринером pairs_screener.py.</li>
     </ol>
   </article>
 </section>
@@ -348,7 +348,7 @@ const FIELDS = [
     ['p_adf_max', 'ADF p меньше', ''], ['hl_min', 'Полураспад от, дней', ''], ['hl_max', 'Полураспад до, дней', ''],
     ['min_events', 'Событий не меньше', ''], ['min_trades', 'Сделок на проверке не меньше', ''],
     ['beta_drift_max', 'Сдвиг β не больше', ''], ['market_beta_max', '|Бета к IMOEX| не больше', ''],
-    ['min_turnover_mln', 'Оборот слабой ноги от, млн ₽', 'ниже: бумага неторгуема']]],
+    ['min_turnover_mln', 'Оборот менее ликвидной бумаги от, млн ₽', 'ниже: бумага неторгуема']]],
   ['Отличный и Топовый', 'grade', [
     ['t_stat_min', 't-stat сделок не ниже', ''], ['p_kpss_min', 'KPSS p больше', ''], ['p_adf_test_max', 'ADF p на проверке меньше', ''],
     ['wf_pos_share_min', 'Доля лет в плюсе не меньше', ''],
@@ -459,7 +459,7 @@ function reason(r) {
     'walk-forward': `в walk-forward в плюсе ${nf(r.wf_pos_share * 100, 0)}% лет, нужно от ${nf(g.wf_pos_share_min * 100, 0)}%`,
     'leak-тест': `сдвиг на бар съедает ${nf(r.leak_drop * 100, 0)}% результата`,
     'Sharpe не больше 2': `Sharpe ${nf(r.sharpe, 2)}: выше 2 сначала ищем ошибку`,
-    'ликвидность': `оборот слабой ноги ${nf(r.turnover_mln, 1)} млн ₽ в день, нужно от ${g.min_turnover_mln}`,
+    'ликвидность': `оборот менее ликвидной бумаги ${nf(r.turnover_mln, 1)} млн ₽ в день, нужно от ${g.min_turnover_mln}`,
     'обе ноги шортятся': `брокер не даёт шортить ${[r.a, r.b].filter(t => (DATA.noShort || []).includes(t)).join(' и ')}`,
     'шорт проверен': 'не удалось получить список шортов из T-API: возможность шорта не проверена',
     'связь жива сейчас': `за последний год ADF p = ${nf(r.p_adf_recent, 3)}: связь ослабла`,
@@ -700,7 +700,7 @@ function renderPair() {
   $('#pTitle').innerHTML = `${r.a} <span class="t2">/</span> ${r.b}`;
   $('#pNames').textContent = `${DATA.names[r.a] || ''} · ${DATA.names[r.b] || ''} · ${pairKind(r)}`;
   const sh = (t) => !DATA.shortKnown ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
-  $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот слабой ноги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
+  $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот менее ликвидной бумаги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
   $('#pBig').innerHTML = `${sg(r['total_%'], 2)}<small>% за ${nf(r._res.testDates.length / 252, 1)} года</small>`;
   $('#pBig').className = 'bign ' + cls(r['total_%']);
   $('#pStats').innerHTML = `<span>сделок <b>${r.n_trades}</b></span><span>прибыльных <b>${nf(r.share_pos * 100, 0)}%</b></span><span>средняя <b>${sg(r.avg_net_bp)} б.п.</b></span><span>Sharpe <b>${nf(r.sharpe, 2)}</b></span><span>просадка <b>${nf(r['max_dd_%'], 1)}%</b></span><span>profit factor <b>${nf(r.profit_factor, 2)}</b></span>`;
