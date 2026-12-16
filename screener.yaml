@@ -53,7 +53,7 @@ grade:
   p_kpss_min: 0.05
   p_adf_test_max: 0.10
   wf_pos_share_min: 0.5
-  min_turnover_mln: 50
+  min_turnover_mln: 20            # млн ₽ в день у слабой ноги: позиция 500 тыс. ₽ (капитал 1 млн × доля 0,5) не больше 2,5% оборота
   p_adf_recent_max: 0.10
   hl_growth_max: 2.0
 
