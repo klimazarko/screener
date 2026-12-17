@@ -1,0 +1,124 @@
+{
+ "checked": "2026-12-17",
+ "from": "2022-06-01",
+ "mismatch": 0,
+ "tickers": [
+  {
+   "t": "SBER",
+   "total": 4,
+   "ok": 4,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "SBERP",
+   "total": 4,
+   "ok": 4,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "VTBR",
+   "total": 2,
+   "ok": 1,
+   "date_only": 0,
+   "missing": 1
+  },
+  {
+   "t": "BSPB",
+   "total": 9,
+   "ok": 1,
+   "date_only": 8,
+   "missing": 0
+  },
+  {
+   "t": "LKOH",
+   "total": 10,
+   "ok": 10,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "ROSN",
+   "total": 9,
+   "ok": 9,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "TATN",
+   "total": 14,
+   "ok": 14,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "TATNP",
+   "total": 14,
+   "ok": 14,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "SNGS",
+   "total": 5,
+   "ok": 5,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "SNGSP",
+   "total": 5,
+   "ok": 5,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "NLMK",
+   "total": 1,
+   "ok": 1,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "MAGN",
+   "total": 2,
+   "ok": 2,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "CHMF",
+   "total": 4,
+   "ok": 4,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "MTSS",
+   "total": 5,
+   "ok": 5,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "RTKM",
+   "total": 5,
+   "ok": 5,
+   "date_only": 0,
+   "missing": 0
+  },
+  {
+   "t": "RTKMP",
+   "total": 5,
+   "ok": 5,
+   "date_only": 0,
+   "missing": 0
+  }
+ ],
+ "notes": [
+  "VTBR. Выплаты 11.07.25 в DataMCP нет, у Т-Банка она есть.",
+  "VTBR. Консолидация акций в июле 2024 записана в DataMCP как несостоявшаяся, хотя цена 15.07.24 выросла в тысячи раз.",
+  "BSPB. У 8 выплат DataMCP отдает дату без суммы на акцию."
+ ]
+}

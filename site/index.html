@@ -43,6 +43,19 @@ a{color:var(--text)}
 .asof{font-size:12px;color:var(--text-3);margin-right:4px}
 .srcp{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-2);border:1px solid var(--line);border-radius:999px;padding:6px 11px;background:var(--surface);white-space:nowrap}
 .srcp b{font-weight:600;color:var(--text)}
+button.srcp:not(:disabled):hover{border-color:var(--line-2);background:var(--surface-2)}
+button.srcp:disabled{cursor:default}
+.dm{width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 40px);padding:20px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);color:var(--text)}
+.dm::backdrop{background:rgba(5,7,10,.66)}
+.dm-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dm h3{margin:0;font-size:16px;font-weight:700}
+.dm-x{width:30px;height:30px;border-radius:50%;border:1px solid var(--line-2);font-size:19px;line-height:1;color:var(--text-2)}
+.dm p{margin:10px 0 0;color:var(--text-2);font-size:13px}
+.dm table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12.5px}
+.dm td{padding:6px 0;border-top:1px solid var(--line)}
+.dm td:first-child{font-family:var(--mono);font-weight:500}
+.dm td:last-child{text-align:right;color:var(--text-2)}
+.dm td.w{color:var(--warn)}
 .hdr-r{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 .rfr{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--text);display:grid;place-items:center;transition:background .2s,border-color .2s}
 .rfr:hover{background:var(--surface-3);border-color:var(--text-3)}
@@ -224,11 +237,15 @@ body.replay .rp-leg{display:inline!important}
       <span class="asof" id="st">загрузка данных…</span>
       <span class="srcp" id="srcIss" title="Свечи и текущие цены"><i class="dot load"></i><b>MOEX ISS</b><span>проверка…</span></span>
       <span class="srcp" id="srcT" title="Дивиденды, лоты и доступность шорта"><i class="dot load"></i><b>T-API</b><span>проверка…</span></span>
-      <span class="srcp" title="Подключен локально для сверки сплитов, дивидендов и событий компаний. Сайт к нему напрямую не обращается"><i class="dot local"></i><b>DataMCP</b><span>подключен локально</span></span>
+      <button class="srcp" id="srcM" type="button" disabled aria-haspopup="dialog"><i class="dot load"></i><b>DataMCP</b><span>проверка…</span></button>
     </div>
     <button class="rfr" id="refresh" title="Обновить котировки и пересчитать" aria-label="Обновить котировки и пересчитать"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   </div>
 </header>
+<dialog class="dm" id="dmDlg" aria-labelledby="dmTitle">
+  <div class="dm-h"><h3 id="dmTitle">Сверка дивидендов с DataMCP</h3><form method="dialog"><button class="dm-x" aria-label="Закрыть">×</button></form></div>
+  <div id="dmBody"></div>
+</dialog>
 
 <main>
 <!-- ===================== СКРИНЕР ===================== -->
@@ -854,6 +871,36 @@ function setStatus(kind, text) {
   if (!DATA) { setSrc('#srcIss', 'err', 'нет связи'); setSrc('#srcT', 'load', 'не проверен'); }
   else setSrc('#srcIss', 'warn', 'не обновился');
 }
+async function loadDataMCP() {
+  const btn = $('#srcM');
+  try {
+    const r = await fetch('/datamcp.json', {cache: 'no-cache'});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), ru = (d) => d.split('-').reverse().map((x, i) => i === 2 ? x.slice(2) : x).join('.');
+    const sum = (k) => j.tickers.reduce((a, x) => a + x[k], 0);
+    const stale = Date.now() - Date.parse(j.checked) > 30 * 864e5;
+    const row = (x) => {
+      const parts = [];
+      if (x.ok) parts.push(x.ok === x.total ? (x.total === 1 ? 'совпала 1' : `совпали все ${x.total}`) : `совпали ${x.ok} из ${x.total}`);
+      if (x.date_only) parts.push(`у ${x.date_only} только дата`);
+      if (x.missing) parts.push(`${x.missing} нет в DataMCP`);
+      return `<tr><td>${esc(x.t)}</td><td class="${x.missing ? 'w' : ''}">${parts.join(', ')}</td></tr>`;
+    };
+    $('#dmBody').innerHTML =
+      `<p>Дивиденды, на которые скринер поправляет цены, сверены с базой Мосбиржи. ${j.tickers.length} бумаг, выплаты с ${ru(j.from)} по ${ru(j.checked)}.</p>` +
+      `<p>Из ${sum('total')} выплат ${sum('ok')} совпали по дате и сумме, у ${sum('date_only')} совпала дата без суммы, ${sum('missing')} нет в DataMCP. Расхождений в суммах ${j.mismatch}.</p>` +
+      (j.notes || []).map(n => `<p>${esc(n)}</p>`).join('') +
+      `<table>${j.tickers.map(row).join('')}</table>` +
+      `<p>Сверка сделана ${ru(j.checked)} через локальное подключение к DataMCP. Сам сайт к DataMCP не обращается.</p>`;
+    setSrc('#srcM', stale ? 'warn' : 'ok', `сверено ${ru(j.checked).slice(0, 5)}`);
+    btn.disabled = false;
+    btn.title = 'Что именно сверено';
+    btn.onclick = () => $('#dmDlg').showModal();
+  } catch (e) {
+    setSrc('#srcM', 'local', 'подключен локально');
+  }
+}
+loadDataMCP();
 const lastDate = () => { let m = ''; for (const t in BASE.prices) { const d = BASE.prices[t].d; if (d[d.length - 1] > m) m = d[d.length - 1]; } return m; };
 async function recompute() {
   await compute();
