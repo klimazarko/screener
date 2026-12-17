@@ -1,11 +1,11 @@
 // Прокси к MOEX ISS. Браузер ходит сюда, а не на биржу напрямую.
-// Пропускает только чтение котировок, свечей и дивидендов по акциям основного режима TQBR
+// Пропускает только чтение котировок, свечей и дивидендов по акциям основного режима TQBR, биржевым фондам режима TQTF
 // и дневных свечей индекса IMOEX (для беты спреда к рынку).
 // Сервер биржи подписан российским корневым сертификатом Минцифры (Russian Trusted Root CA), которого нет в списке Node.
 // Он вставлен ниже и добавляется к стандартному списку. Проверка сертификата не отключается.
 const https = require('https'), tls = require('tls');
 
-const OK_PATH = /^((\/history)?\/engines\/stock\/markets\/shares\/boards\/TQBR\/securities(\/[A-Z0-9]{1,12}\/candles)?|\/engines\/stock\/markets\/index\/boards\/SNDX\/securities\/IMOEX\/candles|\/securities\/[A-Z0-9]{1,12}\/dividends)\.json$/;
+const OK_PATH = /^((\/history)?\/engines\/stock\/markets\/shares\/boards\/(TQBR|TQTF)\/securities(\/[A-Z0-9]{1,12}\/candles)?|\/engines\/stock\/markets\/index\/boards\/SNDX\/securities\/IMOEX\/candles|\/securities\/[A-Z0-9]{1,12}\/dividends)\.json$/;
 const HOST = 'iss.moex.com';
 const RU_ROOT = `-----BEGIN CERTIFICATE-----
 MIIFwjCCA6qgAwIBAgICEAAwDQYJKoZIhvcNAQELBQAwcDELMAkGA1UEBhMCUlUx

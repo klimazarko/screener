@@ -1,6 +1,7 @@
 // Прокси к T-Invest API (T-Банк). Токен берётся из переменной окружения TINVEST_TOKEN на сервере
-// и никогда не уходит в браузер. Разрешены только три запроса на чтение.
+// и никогда не уходит в браузер. Разрешены только четыре запроса на чтение.
 //   op=shares            - акции режима TQBR: можно ли шортить, лот, название
+//   op=etfs              - биржевые фонды режима TQTF: можно ли шортить, лот, название
 //   op=divs&t=SBER       - дивиденды бумаги (дата закрытия реестра и сумма на акцию)
 //   op=book&t=SBER,SBERP - лучшие цены в стакане и спред в б.п.
 // Сервер T-API подписан российским корневым сертификатом Минцифры (Russian Trusted Root CA,
@@ -76,6 +77,13 @@ module.exports = async (req, res) => {
       const j = await call('InstrumentsService/Shares', {instrumentStatus: 'INSTRUMENT_STATUS_BASE'});
       const out = {};
       for (const s of j.instruments || []) if (s.classCode === 'TQBR') out[s.ticker] = {s: !!s.shortEnabledFlag, lot: s.lot, n: s.name};
+      res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400');
+      return res.status(200).json(out);
+    }
+    if (op === 'etfs') {
+      const j = await call('InstrumentsService/Etfs', {instrumentStatus: 'INSTRUMENT_STATUS_BASE'});
+      const out = {};
+      for (const s of j.instruments || []) if (s.classCode === 'TQTF') out[s.ticker] = {s: !!s.shortEnabledFlag, lot: s.lot, n: s.name};
       res.setHeader('Cache-Control', 's-maxage=43200, stale-while-revalidate=86400');
       return res.status(200).json(out);
     }
