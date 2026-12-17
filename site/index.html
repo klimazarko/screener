@@ -127,7 +127,7 @@ main{padding:20px 28px 40px;max-width:1480px;margin:0 auto}
 
 /* экран «Пара» */
 .ph{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-bottom:16px}
-.ph-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ph-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .ph h1{font:700 34px/1.05 var(--ui);letter-spacing:-.02em;margin:0}
 .ph h1 .t2{font-weight:600}
 .ph .names{color:var(--text-3);font-size:13px;margin-top:4px}
@@ -149,7 +149,9 @@ main{padding:20px 28px 40px;max-width:1480px;margin:0 auto}
 .tip{position:absolute;pointer-events:none;background:var(--surface-3);border:1px solid var(--line-2);border-radius:8px;padding:7px 10px;font:12px/1.45 var(--mono);color:var(--text);white-space:nowrap;opacity:0;transition:opacity .12s;z-index:3}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-3);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
-.rp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 12px}
+.chead h2{margin-bottom:0}
+.rp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rp-btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px}
 .rp-btn[hidden]{display:none}
 .rp-btn.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line-2)}
@@ -193,7 +195,12 @@ body.replay .rp-leg{display:inline!important}
 .fld label{font-size:13.5px}
 .fld small{grid-column:1/-1;color:var(--text-3);font-size:12px;line-height:1.4}
 .fld input{width:100%;background:var(--surface-2);border:1px solid var(--line-2);border-radius:7px;padding:6px 9px;text-align:right;font-family:var(--mono);font-size:13px}
-.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.setcol{display:flex;flex-direction:column;gap:16px}
+.setcol>.sec{flex:1}
+.applybox{display:flex;flex-direction:column;gap:8px}
+.applybox .btn{width:100%;min-height:48px;border-radius:12px}
+#setMsg{font-size:12.5px}
+#setMsg:empty{display:none}
 .btn{background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:8px 16px;font-weight:700;font-size:13.5px}
 .btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--line-2)}
 .seg{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
@@ -272,11 +279,11 @@ body.replay .rp-leg{display:inline!important}
 <!-- ===================== ПАРА ===================== -->
 <section class="view" id="v-pair" hidden>
   <div class="ph">
-    <div><h1 id="pTitle">—</h1></div>
     <div class="ph-row">
+      <h1 id="pTitle">—</h1>
       <label><span class="sr">Выбрать пару</span><select id="pSel"></select></label>
-      <div class="pills" id="pPills"></div>
     </div>
+    <div class="pills" id="pPills"></div>
   </div>
   <div class="pgrid">
     <div class="pcol">
@@ -287,12 +294,13 @@ body.replay .rp-leg{display:inline!important}
         </div>
       </article>
       <article class="card">
-        <p class="eyebrow">Спред и Z-score</p>
-        <h2 id="cTitle">—</h2>
+        <div class="chead">
+        <div><p class="eyebrow">Спред и Z-score</p><h2 id="cTitle">—</h2></div>
         <div class="rp-bar rp-only">
           <button class="rp-btn" id="rpPlay">▶ Прогон</button>
           <div class="seg" id="rpSpeed" role="group" aria-label="Скорость прогона"><button data-v="20" aria-pressed="true">1×</button><button data-v="60" aria-pressed="false">3×</button><button data-v="200" aria-pressed="false">10×</button></div>
           <button class="rp-btn ghost" id="rpStop" hidden>■ Остановить</button>
+        </div>
         </div>
         <div class="rp-hud" id="rpHud" hidden>
           <div>дата<b id="rpDate">—</b></div><div>Z<b id="rpZ">—</b></div><div>позиция<b id="rpPos">—</b></div>
@@ -326,11 +334,11 @@ body.replay .rp-leg{display:inline!important}
 
 <!-- ===================== НАСТРОЙКИ ===================== -->
 <section class="view" id="v-set" hidden>
-  <div class="bar">
-    <button class="btn" id="apply">Применить</button>
-    <span class="mut" id="setMsg"></span>
-  </div>
   <div class="setgrid" id="setgrid"></div>
+  <div class="applybox" id="applyBox">
+    <span class="mut" id="setMsg"></span>
+    <button class="btn" id="apply">Применить</button>
+  </div>
   <article class="card" style="margin-top:16px">
     <p class="eyebrow">Методика</p><h2>Как считается</h2>
     <ol class="method">
@@ -788,7 +796,9 @@ function renderSettings() {
   // 4 колонки одинаковой высоты: «Издержки» и «Бизнес-план» в одной карточке
   const fld = (sec, [k, lab, hint]) => `<div class="fld"><label for="f-${sec}-${k}">${lab}</label><input id="f-${sec}-${k}" data-sec="${sec}" data-k="${k}" inputmode="decimal" value="${String(CFG[sec][k]).replace('.', ',')}">${hint ? `<small>${hint}</small>` : ''}</div>`;
   const COLS = [[0], [1, 4], [2], [3]];
-  $('#setgrid').innerHTML = COLS.map(ix => `<article class="card sec">${ix.map((i, j) => { const [title, sec, fl] = FIELDS[i]; return `<p class="eyebrow${j ? ' sub2' : ''}">${title}</p>${fl.map(f => fld(sec, f)).join('')}`; }).join('')}</article>`).join('');
+  const box = $('#applyBox'), card = (ix) => `<article class="card sec">${ix.map((i, j) => { const [title, sec, fl] = FIELDS[i]; return `<p class="eyebrow${j ? ' sub2' : ''}">${title}</p>${fl.map(f => fld(sec, f)).join('')}`; }).join('')}</article>`;
+  $('#setgrid').innerHTML = COLS.map((ix, k) => k === COLS.length - 1 ? `<div class="setcol">${card(ix)}</div>` : card(ix)).join('');
+  $('#setgrid').lastElementChild.appendChild(box);
 }
 async function applySettings() {
   const u = {screener: {}, grade: {}, business: {}};
