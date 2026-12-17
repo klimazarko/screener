@@ -39,15 +39,19 @@ a{color:var(--text)}
 .tabs button{position:relative;z-index:1;padding:6px 15px;border-radius:999px;color:var(--text-2);font-weight:600;font-size:13.5px;text-decoration:none;white-space:nowrap}
 .tabs [aria-selected=true]{color:var(--text)}
 .tabs button:hover{color:var(--text)}
-.status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--surface)}
-.hdr-r{display:flex;align-items:center;gap:8px}
-.rfr{width:32px;height:32px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--text);display:grid;place-items:center;transition:background .2s,border-color .2s}
+.status{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0}
+.asof{font-size:12px;color:var(--text-3);margin-right:4px}
+.srcp{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-2);border:1px solid var(--line);border-radius:999px;padding:6px 11px;background:var(--surface);white-space:nowrap}
+.srcp b{font-weight:600;color:var(--text)}
+.hdr-r{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.rfr{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--text);display:grid;place-items:center;transition:background .2s,border-color .2s}
 .rfr:hover{background:var(--surface-3);border-color:var(--text-3)}
 .rfr:disabled{opacity:.6;cursor:default}
 .rfr.spin svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
-.dot.load{background:var(--text-3);animation:blink 1s ease-in-out infinite} .dot.err{background:var(--bad)}
+.dot.load{background:var(--text-3);animation:blink 1s ease-in-out infinite} .dot.err{background:var(--bad)} .dot.warn{background:var(--warn)}
+.dot.local{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ok)}
 @keyframes blink{50%{opacity:.3}}
 
 main{padding:20px 28px 40px;max-width:1480px;margin:0 auto}
@@ -202,6 +206,7 @@ body.replay .rp-leg{display:inline!important}
 }
 @media (max-width:700px){
   .top{padding:10px 14px} main{padding:14px}
+  .hdr-r{align-items:flex-start} .status{justify-content:flex-start} .asof{width:100%}
   .setgrid{grid-template-columns:1fr}
 }
 </style>
@@ -215,7 +220,12 @@ body.replay .rp-leg{display:inline!important}
     <button role="tab" data-v="set" aria-selected="false">Настройки</button>
   </nav>
   <div class="hdr-r">
-    <div class="status" role="status"><i class="dot load" id="dot"></i><span id="st">загрузка данных…</span></div>
+    <div class="status" role="status">
+      <span class="asof" id="st">загрузка данных…</span>
+      <span class="srcp" id="srcIss" title="Свечи и текущие цены"><i class="dot load"></i><b>MOEX ISS</b><span>проверка…</span></span>
+      <span class="srcp" id="srcT" title="Дивиденды, лоты и доступность шорта"><i class="dot load"></i><b>T-API</b><span>проверка…</span></span>
+      <span class="srcp" title="Подключен локально для сверки сплитов, дивидендов и событий компаний. Сайт к нему напрямую не обращается"><i class="dot local"></i><b>DataMCP</b><span>подключен локально</span></span>
+    </div>
     <button class="rfr" id="refresh" title="Обновить котировки и пересчитать" aria-label="Обновить котировки и пересчитать"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
   </div>
 </header>
@@ -837,7 +847,13 @@ $('#refresh').addEventListener('click', refreshData);
 addEventListener('resize', movePill);
 
 /* ===================== запуск ===================== */
-function setStatus(kind, text) { $('#dot').className = 'dot' + (kind === 'ok' ? '' : ' ' + kind); $('#st').textContent = text; }
+function setSrc(id, kind, text) { const e = $(id); e.querySelector('.dot').className = 'dot' + (kind === 'ok' ? '' : ' ' + kind); e.querySelector('span').textContent = text; }
+function setStatus(kind, text) {
+  $('#st').textContent = text;
+  if (kind !== 'err') return;
+  if (!DATA) { setSrc('#srcIss', 'err', 'нет связи'); setSrc('#srcT', 'load', 'не проверен'); }
+  else setSrc('#srcIss', 'warn', 'не обновился');
+}
 const lastDate = () => { let m = ''; for (const t in BASE.prices) { const d = BASE.prices[t].d; if (d[d.length - 1] > m) m = d[d.length - 1]; } return m; };
 async function recompute() {
   await compute();
@@ -845,7 +861,9 @@ async function recompute() {
   if (CUR) { CUR = ROWS.find(x => x.a === CUR.a && x.b === CUR.b && x._res) || null; if (CUR && !$('#v-pair').hidden) renderPair(); }
   const errs = DATA.errors.length ? ` · не загрузились: ${DATA.errors.join(', ')}` : '';
   const msk = new Date(Date.now() + 3 * 36e5).toISOString(), open = lastDate() === msk.slice(0, 10) && msk.slice(11, 16) < '23:50';
-  setStatus(DATA.errors.length ? 'err' : 'ok', `MOEX ISS${DATA.shortKnown ? ' · T-API' : ''} · свечи на ${fdate(lastDate())}${open ? ', день не закрыт' : ''}${errs}`);
+  setSrc('#srcIss', DATA.errors.length ? 'warn' : 'ok', DATA.errors.length ? 'подключен частично' : 'подключен');
+  setSrc('#srcT', DATA.shortKnown ? 'ok' : 'err', DATA.shortKnown ? 'подключен' : 'нет связи');
+  setStatus('ok', `свечи на ${fdate(lastDate())}${open ? ', день не закрыт' : ''}${errs}`);
 }
 (async function main() {
   movePill();
