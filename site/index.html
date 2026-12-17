@@ -208,6 +208,7 @@ body.replay .rp-leg{display:inline!important}
 .seg{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{padding:5px 13px;border-radius:999px;color:var(--text-2);font-weight:600;font-size:13px}
 .seg button[aria-pressed=true]{background:var(--surface-3);color:var(--text)}
+.tseg{margin:0 0 12px;max-width:100%;overflow-x:auto;scrollbar-width:none}.tseg button{white-space:nowrap}
 .method{color:var(--text-2);font-size:13px;margin:0;padding-left:18px}
 .method li{margin:5px 0}
 
@@ -263,6 +264,9 @@ body.replay .rp-leg{display:inline!important}
     <article class="card a-levels rv">
       <p class="eyebrow">Сводка на сегодня</p>
       <h2>Пары по уровням</h2>
+      <div class="seg tseg" id="typeFilter" role="group" aria-label="Фильтр по типу пары">
+        <button data-t="" aria-pressed="true">Все</button><button data-t="pref" aria-pressed="false">Обычка-преф</button><button data-t="sector" aria-pressed="false">Секторные</button><button data-t="etf" aria-pressed="false">ETF-ETF</button><button data-t="stock_etf" aria-pressed="false">Акция-ETF</button>
+      </div>
       <div class="lvsum" id="lvSum">&nbsp;</div>
       <div id="levels"></div>
     </article>
@@ -343,7 +347,7 @@ body.replay .rp-leg{display:inline!important}
   <article class="card" style="margin-top:16px">
     <p class="eyebrow">Методика</p><h2>Как считается</h2>
     <ol class="method">
-      <li>Пары обычка/преф берутся из списка TQBR на сегодня, секторные из групп. Данные с 01.06.2022, поправка на дивиденды k = 1 − D/P.</li>
+      <li>Пары обычка/преф берутся из списка TQBR на сегодня, секторные, ETF-ETF и акция-ETF из групп. Данные с 01.06.2022, поправка на дивиденды k = 1 − D/P, фонды дивиденды реинвестируют.</li>
       <li>Первые 60% истории подбор: β регрессией логарифмов, ADF и KPSS как в statsmodels, полураспад, β на коротком окне, бета спреда к IMOEX.</li>
       <li>Z-score: окно 3 полураспада (20–40 дней), сегодня в окно не входит, у σ нижняя граница.</li>
       <li>Событийный анализ на подборе, затем бэктест на оставшихся 40%: вход ±z_in, выход ±z_out, стоп ±z_stop, выход через 4 полураспада, 4 операции издержек на круг.</li>
@@ -362,6 +366,8 @@ body.replay .rp-leg{display:inline!important}
 const DEFAULT = {
   auto_pref_pairs: true, pairs: [],
   groups: [['SBER', 'VTBR', 'BSPB'], ['LKOH', 'ROSN', 'TATN', 'SNGS'], ['NLMK', 'MAGN', 'CHMF'], ['MTSS', 'RTKM']],
+  etf_groups: [['TMOS', 'SBMX', 'EQMX'], ['GOLD', 'AKGD', 'SBGD', 'TGLD']],
+  stock_etf: {fund: 'EQMX', stocks: ['SBER', 'LKOH', 'ROSN', 'TATN', 'SNGS', 'BSPB', 'NLMK', 'MAGN', 'CHMF', 'MTSS', 'RTKM']},
   splits: {}, max_zero_volume: 0.05, max_gap_days: 30,
   screener: {fit_share: 0.6, beta_short_days: 120, recent_days: 250, z_window_hl: 3, z_window_min: 20, z_window_max: 40,
              sigma_floor: 0.25, max_hold_hl: 4, z_in: 2.0, z_out: 0.5, z_stop: 3.5, fee: 0.0005, slip_bp: 10},
@@ -448,7 +454,7 @@ let DATA = null, ROWS = [], CUR = null, BASE = null;
 
 /* ===================== расчёт ===================== */
 async function compute() {
-  const cfg = clone(CFG); cfg.no_short = DATA.noShort; cfg.short_known = DATA.shortKnown;
+  const cfg = clone(CFG); cfg.no_short = DATA.noShort; cfg.short_known = DATA.shortKnown; cfg.short_unknown = DATA.shortUnknown || [];
   const pairs = PE.candidatePairs(cfg, DATA.secids);
   const tickers = [...new Set(pairs.flat())].sort();
   BASE = PE.prepareBase(cfg, tickers, DATA.raw, DATA.divs);
@@ -522,13 +528,16 @@ function stRow(r, n) {
       ${tag}
       <div class="why"><b>${head}</b><span>${n === 4 ? 'Z ' + sg(r.z_now, 2) : esc(reason(r))}</span></div></${open ? 'button' : 'div'}>`;
 }
+let TYPE_F = '';
+const typed = () => TYPE_F ? ROWS.filter(r => PE.pairType(r.a, r.b, CFG) === TYPE_F) : ROWS;
 function renderScreen() {
-  const checked = ROWS.filter(r => r.stage >= 2).length, top = ROWS.filter(r => li(r.level) === 4);
-  const near = top.length ? null : ROWS.filter(r => li(r.level) >= 2 && isN(r.z_now)).sort((x, y) => (li(y.level) - li(x.level)) || (Math.abs(y.z_now) - Math.abs(x.z_now)))[0];
-  $('#lvSum').innerHTML = `<span>сигналов сегодня <b>${top.length}</b></span><span>проверено <b>${checked}</b> из <b>${ROWS.length}</b> пар</span><span>свечи на <b>${fdate(lastDate())}</b></span>` +
+  const all = typed();
+  const checked = all.filter(r => r.stage >= 2).length, top = all.filter(r => li(r.level) === 4);
+  const near = top.length ? null : all.filter(r => li(r.level) >= 2 && isN(r.z_now)).sort((x, y) => (li(y.level) - li(x.level)) || (Math.abs(y.z_now) - Math.abs(x.z_now)))[0];
+  $('#lvSum').innerHTML = `<span>сигналов сегодня <b>${top.length}</b></span><span>проверено <b>${checked}</b> из <b>${all.length}</b> пар</span><span>свечи на <b>${fdate(lastDate())}</b></span>` +
     (near ? `<span>ближе всего к входу <button class="lnk" data-pair="${near.a}/${near.b}">${near.a} / ${near.b}</button>, до входа <b>${nf(Math.max(0, CFG.screener.z_in - Math.abs(near.z_now)), 2)}</b></span>` : '');
   $('#levels').innerHTML = GROUPS.map(([n, name, desc]) => {
-    let rows = n === -1 ? ROWS.filter(r => r.stage < 2) : ROWS.filter(r => r.stage >= 2 && li(r.level) === n);
+    let rows = n === -1 ? all.filter(r => r.stage < 2) : all.filter(r => r.stage >= 2 && li(r.level) === n);
     if (n >= 0) rows = [...rows].sort((x, y) => Math.abs(y.z_now || 0) - Math.abs(x.z_now || 0));
     const segs = `<span class="segs l${Math.max(n, 0)}">${[1, 2, 3, 4].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
     const body = rows.length ? `<div class="stops">${rows.map(r => stRow(r, n)).join('')}</div>` : `<p class="empty">${n === 4 ? 'Сегодня сигналов нет.' : 'Сейчас таких пар нет.'}</p>`;
@@ -554,7 +563,7 @@ function sparkZ(r) {
 function renderRadar() {
   const t = $('#radar');
   t.tHead.innerHTML = '<tr>' + RCOLS.map((c, i) => `<th class="${c[2]}" data-i="${i}">${c[0]}${SORT && SORT[0] === i ? (SORT[1] > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('') + '</tr>';
-  let rows = ROWS.filter(r => r.stage >= 2 && li(r.level) >= RADAR_F);
+  let rows = typed().filter(r => r.stage >= 2 && li(r.level) >= RADAR_F);
   if (SORT && RCOLS[SORT[0]][1]) { const f = RCOLS[SORT[0]][1]; rows = [...rows].sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'string' ? x.localeCompare(y) : ((isN(x) ? x : -1e9) - (isN(y) ? y : -1e9))) * SORT[1]; }); }
   t.tBodies[0].innerHTML = rows.map(r => {
     const near = isN(r.z_now) ? Math.max(0, CFG.screener.z_in - Math.abs(r.z_now)) : NaN;
@@ -730,7 +739,7 @@ function renderPair() {
   const r = CUR, s = CFG.screener, cfg = CFG._cfg;
   $('#pSel').innerHTML = ROWS.filter(x => x._res).map(x => `<option value="${x.a}/${x.b}" ${x === r ? 'selected' : ''}>${x.a} / ${x.b} · ${x.level}</option>`).join('');
   $('#pTitle').innerHTML = `${r.a} <span class="t2">/</span> ${r.b}`;
-  const sh = (t) => !DATA.shortKnown ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
+  const sh = (t) => !DATA.shortKnown || (DATA.shortUnknown || []).includes(t) ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
   $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот менее ликвидной бумаги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
   $('#pBig').innerHTML = `${sg(r['total_%'], 2)}<small>% за ${nf(r._res.testDates.length / 252, 1)} года</small>`;
   $('#pBig').className = 'bign ' + cls(r['total_%']);
@@ -764,7 +773,7 @@ function renderPair() {
   const all = pm.flat().filter(isN), amax = Math.max(1e-9, ...all.map(Math.abs));
   $('#pmap').innerHTML = `<table class="mini heat"><thead><tr><th>z_in \\ z_out</th>${zo.map(v => `<th style="text-align:center">${nf(v, 1)}</th>`).join('')}</tr></thead><tbody>${pm.map((row, i) => `<tr><td>${nf(zi[i], 1)}</td>${row.map((v, j) => { const a = Math.abs(v) / amax * 0.35, cur = zi[i] === s.z_in && zo[j] === s.z_out; return `<td style="background:${v >= 0 ? `rgba(63,180,124,${a})` : `rgba(226,87,76,${a})`};${cur ? 'outline:1px solid var(--accent);' : ''}">${sg(v, 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
   const lotA = DATA.lots[r.a] || 1, lotB = DATA.lots[r.b] || 1;
-  $('#sizing').innerHTML = `<div>акций ${r.b} на 1 ${r.a}<b>${nf(r.h_shares, 3)}</b></div><div>лоты ${r.a} / ${r.b}<b>${lotA} / ${lotB}</b></div><div>½ Келли<b>${isN(r.kelly_half) ? nf(r.kelly_half * 100, 0) + '%' : '—'}</b></div><div>стоп-сделок<b>${nf(r.stop_share * 100, 0)}%</b></div>`;
+  $('#sizing').innerHTML = `<div>${['etf', 'stock_etf'].includes(PE.pairType(r.a, r.b, CFG)) ? 'бумаг' : 'акций'} ${r.b} на 1 ${r.a}<b>${nf(r.h_shares, 3)}</b></div><div>лоты ${r.a} / ${r.b}<b>${lotA} / ${lotB}</b></div><div>½ Келли<b>${isN(r.kelly_half) ? nf(r.kelly_half * 100, 0) + '%' : '—'}</b></div><div>стоп-сделок<b>${nf(r.stop_share * 100, 0)}%</b></div>`;
 }
 function checkText(n, r) {
   const g = CFG.grade, s = CFG.screener, cost = 2 * (s.fee * 1e4 + s.slip_bp);
@@ -785,8 +794,8 @@ function checkText(n, r) {
     'leak-тест': `сдвиг на бар: ${isN(r.leak_drop) ? 'теряется ' + nf(r.leak_drop * 100, 0) + '%' : 'нет данных'}`,
     'Sharpe не больше 2': `Sharpe ${nf(r.sharpe, 2)}`,
     'ликвидность': `оборот ${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽ (от ${g.min_turnover_mln})`,
-    'обе ноги шортятся': !DATA.shortKnown ? 'шорт не проверен: T-API недоступен' : [r.a, r.b].some(t => DATA.noShort.includes(t)) ? 'нет шорта по ' + [r.a, r.b].filter(t => DATA.noShort.includes(t)).join(' и ') : 'шорт по обеим ногам есть',
-    'шорт проверен': DATA.shortKnown ? 'список шортов получен из T-API' : 'шорт не проверен: T-API недоступен',
+    'обе ноги шортятся': !DATA.shortKnown ? 'шорт не проверен: T-API недоступен' : [r.a, r.b].some(t => (DATA.shortUnknown || []).includes(t)) ? 'шорт по фонду не проверен' : [r.a, r.b].some(t => DATA.noShort.includes(t)) ? 'нет шорта по ' + [r.a, r.b].filter(t => DATA.noShort.includes(t)).join(' и ') : 'шорт по обеим ногам есть',
+    'шорт проверен': [r.a, r.b].some(t => (DATA.shortUnknown || []).includes(t)) ? 'шорт по фонду не проверен' : DATA.shortKnown ? 'список шортов получен из T-API' : 'шорт не проверен: T-API недоступен',
     'связь жива сейчас': `ADF p за год ${nf(r.p_adf_recent, 4)}`,
     'полураспад не вырос': `полураспад за год ${isN(r.hl_recent) ? nf(r.hl_recent, 1) : '∞'} дн.`,
     'сигнал сейчас': `Z сейчас ${sg(r.z_now, 2)}`,
@@ -847,6 +856,11 @@ document.addEventListener('click', (e) => {
 });
 for (const [id, set] of [['#radarFilter', (f) => { RADAR_F = f; renderRadar(); }]])
   $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(+b.dataset.f); });
+$('#typeFilter').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('#typeFilter').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  TYPE_F = b.dataset.t; if (ROWS.length) renderScreen();
+});
 $('#pSel').addEventListener('change', (e) => openPair(e.target.value));
 $('#apply').addEventListener('click', applySettings);
 // обновить: текущие цены одним запросом к MOEX и пересчёт без перезагрузки страницы (новый день: полная загрузка)

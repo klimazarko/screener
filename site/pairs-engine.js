@@ -187,8 +187,17 @@
     const add = (a, b) => { const k = a + '/' + b; if (!key.has(k) && S.has(a) && S.has(b)) { key.add(k); out.push([a, b]); } };
     if (cfg.auto_pref_pairs !== false) [...S].sort().forEach(t => { if (S.has(t + 'P')) add(t, t + 'P'); });
     for (const p of cfg.pairs || []) add(p[0], p[1]);
-    for (const g of cfg.groups || []) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) add(g[i], g[j]);
+    for (const g of [...(cfg.groups || []), ...(cfg.etf_groups || [])]) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) add(g[i], g[j]);
+    if (cfg.stock_etf) for (const t of cfg.stock_etf.stocks) add(t, cfg.stock_etf.fund);
     return out;
+  }
+  // биржевые фонды, которые участвуют в парах
+  function fundTickers(cfg) {
+    return new Set([...(cfg.etf_groups || []).flat(), ...(cfg.stock_etf ? [cfg.stock_etf.fund] : [])]);
+  }
+  function pairType(a, b, cfg) {
+    const f = fundTickers(cfg), n = f.has(a) + f.has(b);
+    return n === 2 ? 'etf' : n === 1 ? 'stock_etf' : b === a + 'P' ? 'pref' : 'sector';
   }
   // raw: {T: bars}, divs: {T: [{d,v}]}. Возвращает цены закрытия по датам, обороты и таблицу базы.
   function prepareBase(cfg, tickers, raw, divs) {
@@ -443,7 +452,7 @@
     row._res = res; row._wf = wf; row._equity = base.equity; row._fit = fit; row._test = test;
     row._zAll = res.z;              // Z на β подбора: последняя точка и есть сегодняшний сигнал
     const g = grade(row, cfg); row.level = g[0]; row.why = g[1]; row.checks = g[2];
-    row.signal = signalText(row, s);
+    row.signal = signalText(row, s, fundTickers(cfg));
     row.flag = row.sharpe > 2 ? 'Sharpe > 2: искать ошибку' : '';
     return row;
   }
@@ -470,7 +479,7 @@
        ['walk-forward', r.wf_pos_share >= g.wf_pos_share_min],
        ['leak-тест', r.leak === 'чисто'],
        ['Sharpe не больше 2', r.sharpe <= 2]],
-      [['шорт проверен', cfg.short_known !== false],
+      [['шорт проверен', cfg.short_known !== false && !(cfg.short_unknown || []).some(t => t === r.a || t === r.b)],
        ['связь жива сейчас', r.p_adf_recent < g.p_adf_recent_max],
        ['полураспад не вырос', r.hl_recent <= g.hl_growth_max * r.half_life],
        ['сигнал сейчас', s.z_in <= Math.abs(r.z_now) && Math.abs(r.z_now) < s.z_stop]],
@@ -483,11 +492,12 @@
     }
     return [LEVELS[level], '', steps];
   }
-  function signalText(r, s) {
+  function signalText(r, s, funds = new Set()) {
     const z = r.z_now;
     if (!isNum(z) || Math.abs(z) < s.z_in) return 'нет';
     if (Math.abs(z) >= s.z_stop) return 'за стопом';
-    const lots = 'на 1 акцию ' + r.a + ' ' + r.h_shares + ' акций ' + r.b;
+    const fund = funds.has(r.a) || funds.has(r.b);
+    const lots = 'на 1 ' + (fund ? 'бумагу ' : 'акцию ') + r.a + ' ' + r.h_shares + (fund ? ' бумаг ' : ' акций ') + r.b;
     return z > 0 ? 'продать ' + r.a + ', купить ' + r.b + ' (' + lots + ')' : 'купить ' + r.a + ', продать ' + r.b + ' (' + lots + ')';
   }
   // юнит-экономика: маржа, годовая доходность, безубыточный капитал
@@ -521,7 +531,7 @@
   }
 
   const PE = {pyRound, mean, std, ols, slope, normCdf, adf, adfP, kpssP, halfLife, adjustSplits, adjustDividends, exIndex, check,
-              candidatePairs, prepareBase, fitPair, zWindow, zscore, eventStudyZ, marketBeta, recentLink, signals, backtestPair,
+              candidatePairs, fundTickers, pairType, prepareBase, fitPair, zWindow, zscore, eventStudyZ, marketBeta, recentLink, signals, backtestPair,
               stats, runWindow, walkForward, paramMap, alignPair, screenPair, grade, signalText, kellyHalf, unitEconomics,
               businessPlan, run, LEVELS, pick};
   if (typeof module !== 'undefined' && module.exports) module.exports = PE; else root.PE = PE;

@@ -1,6 +1,7 @@
 /* pairs-load.js: данные для скринера на сайте.
    Источники те же, что у Python-скринера, только через прокси сайта:
      список бумаг TQBR и дневные свечи   MOEX ISS через /api/iss
+     биржевые фонды                       до 19.06.2026 торговались в TQTF, с 22.06.2026 в TQBR: история склеивается
      индекс IMOEX                         MOEX ISS через /api/iss
      дивиденды                            T-Invest API через /api/tinvest, иначе divs.json (smart-lab)
      можно ли шортить, лот, название      T-Invest API через /api/tinvest
@@ -9,6 +10,8 @@
   'use strict';
   const START = '2022-06-01';
   const SH = '/engines/stock/markets/shares/boards/TQBR/securities';
+  const TF = '/engines/stock/markets/shares/boards/TQTF/securities';
+  const FUND_MOVE = '2026-06-22';                  // первый день торгов фондов в TQBR
   const IDX = '/engines/stock/markets/index/boards/SNDX/securities/';
   const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);   // дата по Москве
 
@@ -47,19 +50,21 @@
   }
 
   // свечи: [[дата, close, volume]] с START; кэш по бумаге с датой загрузки
-  async function candles(t, base = SH + '/') {
+  async function candles(t, base = SH + '/', fund = false) {
     const key = 'c:' + t, c = store.get(key);
     if (c && c.at === today() && c.rows.length) return c.rows;
     let rows = c && c.rows && c.rows.length ? c.rows : [];
     let from = START;
     if (rows.length) { const d = new Date(rows[rows.length - 1][0]); d.setDate(d.getDate() - 7); from = d.toISOString().slice(0, 10); }
     const fresh = [];
-    for (let start = 0; ; ) {
-      const j = await iss(base + t + '/candles.json', {from, interval: '24', start: String(start)});
-      const cs = j.candles, ib = cs.columns.indexOf('begin'), ic = cs.columns.indexOf('close'), iv = cs.columns.indexOf('volume');
-      if (!cs.data.length) break;
-      for (const r of cs.data) fresh.push([String(r[ib]).slice(0, 10), +r[ic], iv >= 0 ? +r[iv] : 0]);
-      start += cs.data.length;                      // листаем страницы до пустой
+    for (const b of fund && from < FUND_MOVE ? [TF + '/', base] : [base]) {
+      for (let start = 0; ; ) {
+        const j = await iss(b + t + '/candles.json', {from, interval: '24', start: String(start)});
+        const cs = j.candles, ib = cs.columns.indexOf('begin'), ic = cs.columns.indexOf('close'), iv = cs.columns.indexOf('volume');
+        if (!cs.data.length) break;
+        for (const r of cs.data) fresh.push([String(r[ib]).slice(0, 10), +r[ic], iv >= 0 ? +r[iv] : 0]);
+        start += cs.data.length;                    // листаем страницы до пустой
+      }
     }
     const m = new Map(rows.map(r => [r[0], r]));
     for (const r of fresh) m.set(r[0], r);
@@ -78,8 +83,8 @@
     const d = await DV;
     return {src: d[t] ? 'smart-lab' : 'нет', rows: (d[t] || []).map(([dd, v]) => ({d: dd, v}))};
   }
-  async function shares() {
-    try { const r = await fetch('/api/tinvest?op=shares'); if (r.ok) { const j = await r.json(); if (!j.error) return j; } } catch (e) {}
+  async function shares(op = 'shares') {
+    try { const r = await fetch('/api/tinvest?op=' + op); if (r.ok) { const j = await r.json(); if (!j.error) return j; } } catch (e) {}
     return null;
   }
 
@@ -94,7 +99,10 @@
   // Всё, что нужно движку. progress(этап, сделано, всего)
   async function loadAll(cfg, progress = () => {}) {
     progress('Список бумаг TQBR', 0, 1);
-    const [u, sh] = await Promise.all([universe(), shares()]);
+    const [u, sh0, etf] = await Promise.all([universe(), shares(), shares('etfs')]);
+    const funds = root.PE.fundTickers(cfg);
+    const sh = sh0 && {...sh0};
+    if (sh) for (const t of funds) { if (etf && etf[t]) sh[t] = etf[t]; }
     const secids = u.secs.map(s => s.t);
     const pairs = root.PE.candidatePairs(cfg, secids);
     const tickers = [...new Set(pairs.flat())].sort();
@@ -103,7 +111,8 @@
     progress('Свечи и дивиденды', 0, total);
     await pool(tickers, 6, async (t) => {
       try {
-        const [rows, dv] = await Promise.all([candles(t), dividends(t)]);
+        const fund = funds.has(t);                  // фонды дивиденды не платят, они реинвестируются
+        const [rows, dv] = await Promise.all([candles(t, SH + '/', fund), fund ? {src: 'фонд', rows: []} : dividends(t)]);
         raw[t] = rows.map(r => ({d: r[0], c: r[1], v: r[2], o: r[1], h: r[1], l: r[1]}));
         divs[t] = dv.rows; divSrc[t] = dv.src;
       } catch (e) { errors.push(t); }
@@ -117,9 +126,10 @@
     progress('Свечи и дивиденды', ++done, total);
     // шорт и лоты из T-API: бумаги без шорта уходят в no_short
     const noShort = sh ? tickers.filter(t => sh[t] && !sh[t].s) : [];
+    const shortUnknown = sh ? tickers.filter(t => funds.has(t) && !sh[t]) : [];
     const names = Object.fromEntries(u.secs.map(s => [s.t, (sh && sh[s.t] && sh[s.t].n) || s.name]));
     const lots = Object.fromEntries(u.secs.map(s => [s.t, (sh && sh[s.t] && sh[s.t].lot) || s.lot]));
-    return {at: u.at, secids, raw, divs, divSrc, index, noShort, shortKnown: !!sh, names, lots, errors};
+    return {at: u.at, secids, raw, divs, divSrc, index, noShort, shortUnknown, shortKnown: !!sh, names, lots, errors};
   }
 
   // Быстрое обновление внутри дня: один запрос текущих цен по всем бумагам TQBR.
