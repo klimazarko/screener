@@ -261,7 +261,7 @@ body.replay .rp-leg{display:inline!important}
       <div class="sigline" style="margin-bottom:10px">
         <div><p class="eyebrow">Радар</p><h2>Все проверенные пары</h2></div>
         <div class="seg" id="radarFilter" role="group" aria-label="Фильтр по уровню">
-          <button data-f="0" aria-pressed="true">Все</button><button data-f="2" aria-pressed="false">Хороший+</button><button data-f="3" aria-pressed="false">Отличный+</button><button data-f="4" aria-pressed="false">Топовый</button>
+          <button data-f="0" aria-pressed="true">Все</button><button data-f="2" aria-pressed="false">Хороший</button><button data-f="3" aria-pressed="false">Отличный</button><button data-f="4" aria-pressed="false">Топовый</button>
         </div>
       </div>
       <div class="scroll"><table class="tbl" id="radar"><thead></thead><tbody></tbody></table></div>
@@ -272,7 +272,7 @@ body.replay .rp-leg{display:inline!important}
 <!-- ===================== ПАРА ===================== -->
 <section class="view" id="v-pair" hidden>
   <div class="ph">
-    <div><h1 id="pTitle">—</h1><div class="names" id="pNames"></div></div>
+    <div><h1 id="pTitle">—</h1></div>
     <div class="ph-row">
       <label><span class="sr">Выбрать пару</span><select id="pSel"></select></label>
       <div class="pills" id="pPills"></div>
@@ -289,7 +289,6 @@ body.replay .rp-leg{display:inline!important}
       <article class="card">
         <p class="eyebrow">Спред и Z-score</p>
         <h2 id="cTitle">—</h2>
-        <p class="sub">Слева от вертикальной линии подбор (β, полураспад, окно), справа проверка на новых данных. Треугольники: сигнал на вход.</p>
         <div class="rp-bar rp-only">
           <button class="rp-btn" id="rpPlay">▶ Прогон</button>
           <div class="seg" id="rpSpeed" role="group" aria-label="Скорость прогона"><button data-v="20" aria-pressed="true">1×</button><button data-v="60" aria-pressed="false">3×</button><button data-v="200" aria-pressed="false">10×</button></div>
@@ -316,7 +315,7 @@ body.replay .rp-leg{display:inline!important}
       </article>
     </div>
     <aside class="pcol">
-      <article class="card"><h2 id="eyeTitle">—</h2><div class="checks" id="checks"></div></article>
+      <article class="card"><h2>Критерии</h2><div class="checks" id="checks"></div></article>
       <article class="card"><p class="eyebrow">Размер неэффективности</p><h2>Событийный анализ</h2><p class="sub">На подборе: |Z| впервые дошёл до порога, сдвиг спреда к среднему за один полураспад.</p><div class="kpi2" id="ev"></div></article>
       <article class="card"><p class="eyebrow">Юнит-экономика</p><h2>Бизнес-план, три прогона</h2><div id="bp"></div></article>
       <article class="card"><p class="eyebrow">Устойчивость</p><h2>Карта параметров</h2><p class="sub">Итог проверки в % при других порогах. Плато лучше одинокого пика. Подбирать по карте нельзя.</p><div id="pmap"></div></article>
@@ -330,7 +329,6 @@ body.replay .rp-leg{display:inline!important}
 <section class="view" id="v-set" hidden>
   <div class="bar">
     <button class="btn" id="apply">Применить</button>
-    <button class="btn ghost" id="reset">Вернуть как в screener.yaml</button>
     <span class="mut" id="setMsg"></span>
   </div>
   <div class="setgrid" id="setgrid"></div>
@@ -439,7 +437,6 @@ function lvlBar(lv, cl = 'lvl') { const n = li(lv); return `<span class="${cl} l
 
 /* ===================== состояние ===================== */
 let DATA = null, ROWS = [], CUR = null, BASE = null;
-const pairKind = (r) => r.b === r.a + 'P' ? 'обычка / преф' : 'секторная';
 
 /* ===================== расчёт ===================== */
 async function compute() {
@@ -512,7 +509,7 @@ function stRow(r, n) {
   const tag = n >= 0 ? `<div class="kv">до входа<br>${toIn === 0 ? '<span class="tag acc">вход</span>' : `<span class="num">${nf(toIn, 2)}</span>`}</div>` : '<div></div>';
   const open = r.stage >= 2;
   return `<${open ? 'button' : 'div'} class="st${open ? '' : ' off'}"${open ? ` data-pair="${r.a}/${r.b}"` : ''}>
-      <div><b>${r.a} / ${r.b}</b><small>${pairKind(r)}</small></div>
+      <div><b>${r.a} / ${r.b}</b></div>
       <div class="kv">${open ? `Z сейчас <span class="num">${sg(r.z_now, 2)}</span><br>полураспад <span class="num">${isN(r.half_life) ? nf(r.half_life, 1) : '∞'}</span> дн.` : '—'}</div>
       ${tag}
       <div class="why"><b>${head}</b><span>${n === 4 ? 'Z ' + sg(r.z_now, 2) : esc(reason(r))}</span></div></${open ? 'button' : 'div'}>`;
@@ -553,7 +550,7 @@ function renderRadar() {
   if (SORT && RCOLS[SORT[0]][1]) { const f = RCOLS[SORT[0]][1]; rows = [...rows].sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'string' ? x.localeCompare(y) : ((isN(x) ? x : -1e9) - (isN(y) ? y : -1e9))) * SORT[1]; }); }
   t.tBodies[0].innerHTML = rows.map(r => {
     const near = isN(r.z_now) ? Math.max(0, CFG.screener.z_in - Math.abs(r.z_now)) : NaN;
-    return `<tr data-pair="${r.a}/${r.b}"><td><b>${r.a} / ${r.b}</b><div class="mut" style="font-size:11.5px">${pairKind(r)}</div></td><td class="l">${lvlBar(r.level)} <span class="mut" style="font-size:12px;margin-left:4px">${r.level}</span></td>
+    return `<tr data-pair="${r.a}/${r.b}"><td><b>${r.a} / ${r.b}</b></td><td class="l">${lvlBar(r.level)} <span class="mut" style="font-size:12px;margin-left:4px">${r.level}</span></td>
       <td class="num ${Math.abs(r.z_now) >= CFG.screener.z_in ? '' : 'mut'}" style="${Math.abs(r.z_now) >= CFG.screener.z_in ? 'color:var(--accent)' : ''}">${sg(r.z_now, 2)}</td><td>${sparkZ(r)}</td>
       <td class="num">${near === 0 ? '<span class="tag acc">вход</span>' : nf(near, 2)}</td><td class="num">${isN(r.half_life) ? nf(r.half_life, 1) : '∞'}</td><td class="num">${nf(r.p_adf, 3)}</td>
       <td class="num">${r.n_trades ?? '—'}</td><td class="num ${cls(r.avg_net_bp)}">${sg(r.avg_net_bp)}</td>
@@ -725,7 +722,6 @@ function renderPair() {
   const r = CUR, s = CFG.screener, cfg = CFG._cfg;
   $('#pSel').innerHTML = ROWS.filter(x => x._res).map(x => `<option value="${x.a}/${x.b}" ${x === r ? 'selected' : ''}>${x.a} / ${x.b} · ${x.level}</option>`).join('');
   $('#pTitle').innerHTML = `${r.a} <span class="t2">/</span> ${r.b}`;
-  $('#pNames').textContent = `${DATA.names[r.a] || ''} · ${DATA.names[r.b] || ''} · ${pairKind(r)}`;
   const sh = (t) => !DATA.shortKnown ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
   $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот менее ликвидной бумаги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
   $('#pBig').innerHTML = `${sg(r['total_%'], 2)}<small>% за ${nf(r._res.testDates.length / 252, 1)} года</small>`;
@@ -751,7 +747,6 @@ function renderPair() {
   }).join('');
   // глазами скринера
   const names = ['Базовый', 'Хороший', 'Отличный', 'Топовый'];
-  $('#eyeTitle').textContent = li(r.level) >= 4 ? 'Все условия выполнены' : `«${r.level}» · не прошла: ${r.why}`;
   $('#checks').innerHTML = r.checks.map((grp, k) => `<div class="ckg"><h4><span>${names[k]}</span><span>${grp.filter(c => c[1]).length}/${grp.length}</span></h4>${grp.map(([n, ok]) => `<div class="ck ${ok ? 'ok' : 'no'}"><i></i><span>${esc(checkText(n, r))}</span></div>`).join('')}</div>`).join('');
   $('#ev').innerHTML = `<div>событий<b>${r.ev_n}</b></div><div>среднее<b class="${cls(r.ev_mean_bp)}">${sg(r.ev_mean_bp)} б.п.</b></div><div>разброс<b>${nf(r.ev_std_bp)} б.п.</b></div><div>t-stat<b>${nf(r.ev_t_stat, 2)}</b></div><div>доля в плюс<b>${nf(r.ev_share_pos * 100, 0)}%</b></div><div>издержки на круг<b>${nf(2 * (s.fee * 1e4 + s.slip_bp), 0)} б.п.</b></div>`;
   const bp = PE.businessPlan(r, cfg);
@@ -843,7 +838,6 @@ for (const [id, set] of [['#radarFilter', (f) => { RADAR_F = f; renderRadar(); }
   $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); set(+b.dataset.f); });
 $('#pSel').addEventListener('change', (e) => openPair(e.target.value));
 $('#apply').addEventListener('click', applySettings);
-$('#reset').addEventListener('click', async () => { localStorage.removeItem('ps2:cfg'); CFG = loadCfg(); renderSettings(); $('#setMsg').textContent = 'Пересчитываю…'; await recompute(); $('#setMsg').textContent = 'Настройки как в screener.yaml.'; });
 // обновить: текущие цены одним запросом к MOEX и пересчёт без перезагрузки страницы (новый день: полная загрузка)
 async function refreshData() {
   const btn = $('#refresh'); if (btn.disabled) return;
