@@ -737,7 +737,8 @@ function renderPair() {
   $('#pStats').innerHTML = `<span>сделок <b>${r.n_trades}</b></span><span>прибыльных <b>${nf(r.share_pos * 100, 0)}%</b></span><span>средняя <b>${sg(r.avg_net_bp)} б.п.</b></span><span>Sharpe <b>${nf(r.sharpe, 2)}</b></span><span>просадка <b>${nf(r['max_dd_%'], 1)}%</b></span><span>profit factor <b>${nf(r.profit_factor, 2)}</b></span>`;
   const on = r.signal !== 'нет' && r.signal !== 'за стопом';
   $('#pNow').className = 'now' + (on ? ' on' : '');
-  $('#pNow').innerHTML = on ? `Сейчас: ${esc(r.signal)}` : `Сейчас сигнала нет · Z ${sg(r.z_now, 2)} · до входа ${nf(Math.max(0, s.z_in - Math.abs(r.z_now)), 2)}`;
+  $('#pNow').title = on ? r.signal : '';
+  $('#pNow').innerHTML = on ? `Сейчас: ${esc(r.signal.replace(/ \(.*\)$/, ''))}` : `Сейчас сигнала нет · Z ${sg(r.z_now, 2)} · до входа ${nf(Math.max(0, s.z_in - Math.abs(r.z_now)), 2)}`;
   $('#cTitle').textContent = `log ${r.a} − ${nf(r.beta, 3)} · log ${r.b}`;
   drawSpread(r);
   const fit = r._fit, test = r._test;
