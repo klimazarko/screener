@@ -289,7 +289,6 @@ body.replay .rp-leg{display:inline!important}
   <div class="ph">
     <div class="ph-row">
       <h1 id="pTitle">—</h1>
-      <label><span class="sr">Выбрать пару</span><select id="pSel"></select></label>
     </div>
     <div class="pills"><div id="pPills"></div><div class="now" id="pNow">—</div></div>
   </div>
@@ -727,7 +726,6 @@ function openPair(key) {
 }
 function renderPair() {
   const r = CUR, s = CFG.screener, cfg = CFG._cfg;
-  $('#pSel').innerHTML = ROWS.filter(x => x._res).map(x => `<option value="${x.a}/${x.b}" ${x === r ? 'selected' : ''}>${x.a} / ${x.b} · ${x.level}</option>`).join('');
   $('#pTitle').innerHTML = `${r.a} <span class="t2">/</span> ${r.b}`;
   const sh = (t) => !DATA.shortKnown || (DATA.shortUnknown || []).includes(t) ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
   $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот менее ликвидной бумаги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
@@ -850,7 +848,6 @@ $('#typeFilter').addEventListener('click', (e) => {
   $('#typeFilter').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
   TYPE_F = b.dataset.t; if (ROWS.length) renderScreen();
 });
-$('#pSel').addEventListener('change', (e) => openPair(e.target.value));
 $('#apply').addEventListener('click', applySettings);
 // обновить: текущие цены одним запросом к MOEX и пересчёт без перезагрузки страницы (новый день: полная загрузка)
 async function refreshData() {
