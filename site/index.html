@@ -322,7 +322,7 @@ body.replay .rp-leg{display:inline!important}
         <div class="legend"><span><i style="background:var(--accent)"></i>издержки как в настройках</span><span><i style="background:var(--text-3)"></i>издержки ×2</span></div>
       </article>
       <article class="card jcard">
-        <p class="eyebrow">Журнал сделок</p><h2>Проверочное окно</h2>
+        <h2 class="eyebrow" style="margin:0 0 12px">Журнал сделок</h2>
         <div class="scroll"><table class="tbl" id="journal"><thead></thead><tbody></tbody></table></div>
       </article>
     </div>
@@ -345,7 +345,7 @@ body.replay .rp-leg{display:inline!important}
     <button class="btn" id="apply">Применить</button>
   </div>
   <article class="card" style="margin-top:16px">
-    <p class="eyebrow">Методика</p><h2>Как считается</h2>
+    <h2>Как считается</h2>
     <ol class="method">
       <li>Пары обычка/преф берутся из списка TQBR на сегодня, секторные, ETF-ETF и акция-ETF из групп. Данные с 01.06.2022, поправка на дивиденды k = 1 − D/P, фонды дивиденды реинвестируют.</li>
       <li>Первые 60% истории подбор: β регрессией логарифмов, ADF и KPSS как в statsmodels, полураспад, β на коротком окне, бета спреда к IMOEX.</li>
