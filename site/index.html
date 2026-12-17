@@ -208,7 +208,8 @@ body.replay .rp-leg{display:inline!important}
 .seg{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{padding:5px 13px;border-radius:999px;color:var(--text-2);font-weight:600;font-size:13px}
 .seg button[aria-pressed=true]{background:var(--surface-3);color:var(--text)}
-.tseg{margin:0 0 12px;max-width:100%;overflow-x:auto;scrollbar-width:none}.tseg button{white-space:nowrap}
+.lvhead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 0 12px}.lvhead h2.eyebrow{margin:0}
+.tseg{max-width:100%;overflow-x:auto;scrollbar-width:none}.tseg button{white-space:nowrap}
 .method{color:var(--text-2);font-size:13px;margin:0;padding-left:18px}
 .method li{margin:5px 0}
 
@@ -262,17 +263,16 @@ body.replay .rp-leg{display:inline!important}
 <section class="view" id="v-screen">
   <div class="bento">
     <article class="card a-levels rv">
-      <p class="eyebrow">Сводка на сегодня</p>
-      <h2>Пары по уровням</h2>
+      <div class="lvhead"><h2 class="eyebrow">Сводка на сегодня</h2>
       <div class="seg tseg" id="typeFilter" role="group" aria-label="Фильтр по типу пары">
         <button data-t="" aria-pressed="true">Все</button><button data-t="pref" aria-pressed="false">Обычка-преф</button><button data-t="sector" aria-pressed="false">Секторные</button><button data-t="etf" aria-pressed="false">ETF-ETF</button><button data-t="stock_etf" aria-pressed="false">Акция-ETF</button>
-      </div>
+      </div></div>
       <div class="lvsum" id="lvSum">&nbsp;</div>
       <div id="levels"></div>
     </article>
     <article class="card a-radar rv">
       <div class="sigline" style="margin-bottom:10px">
-        <div><p class="eyebrow">Радар</p><h2>Все проверенные пары</h2></div>
+        <h2 class="eyebrow" style="margin:0">Радар</h2>
         <div class="seg" id="radarFilter" role="group" aria-label="Фильтр по уровню">
           <button data-f="0" aria-pressed="true">Все</button><button data-f="2" aria-pressed="false">Хороший</button><button data-f="3" aria-pressed="false">Отличный</button><button data-f="4" aria-pressed="false">Топовый</button>
         </div>
