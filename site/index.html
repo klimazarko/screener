@@ -112,6 +112,7 @@ main{padding:20px 28px 40px;max-width:1480px;margin:0 auto}
 .tbl th{font:600 11.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
 .tbl th:first-child,.tbl td:first-child,.tbl th.l,.tbl td.l{text-align:left}
 .tbl td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl th.c,.tbl td.c{text-align:center}.tbl td.c .spark{display:block;margin:0 auto}
 .tbl tbody tr{cursor:pointer}
 .tbl tbody tr:hover td{background:var(--surface-2)}
 .tbl td b{font-weight:700}
@@ -208,6 +209,7 @@ body.replay .rp-leg{display:inline!important}
 .seg{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{padding:5px 13px;border-radius:999px;color:var(--text-2);font-weight:600;font-size:13px}
 .seg button[aria-pressed=true]{background:var(--surface-3);color:var(--text)}
+.card h2.eyebrow{color:var(--text)}
 .lvhead{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 0 12px}.lvhead h2.eyebrow{margin:0}
 .tseg{max-width:100%;overflow-x:auto;scrollbar-width:none}.tseg button{white-space:nowrap}
 .method{color:var(--text-2);font-size:13px;margin:0;padding-left:18px}
@@ -295,7 +297,7 @@ body.replay .rp-leg{display:inline!important}
     <div class="pcol">
       <article class="card">
         <div class="sigline">
-          <div><p class="eyebrow">Итог на проверке, после издержек</p><div class="bign" id="pBig">—</div><div class="stats" id="pStats"></div></div>
+          <div><h2 class="eyebrow">Доходность</h2><div class="bign" id="pBig">—</div><div class="stats" id="pStats"></div></div>
         </div>
       </article>
       <article class="card">
@@ -327,10 +329,10 @@ body.replay .rp-leg{display:inline!important}
     </div>
     <aside class="pcol">
       <article class="card"><h2>Критерии</h2><div class="checks" id="checks"></div></article>
-      <article class="card"><h2 class="eyebrow" style="margin:0 0 8px">Событийный анализ</h2><p class="sub">На подборе: |Z| впервые дошёл до порога, сдвиг спреда к среднему за один полураспад.</p><div class="kpi2" id="ev"></div></article>
+      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Событийный анализ</h2><div class="kpi2" id="ev"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Юнит-экономика</h2><div id="bp"></div></article>
-      <article class="card"><h2 class="eyebrow" style="margin:0 0 8px">Карта параметров</h2><p class="sub">Итог проверки в % при других порогах. Плато лучше одинокого пика. Подбирать по карте нельзя.</p><div id="pmap"></div></article>
-      <article class="card"><h2 class="eyebrow" style="margin:0 0 8px">Результат по годам</h2><p class="sub">Каждый год проверки с параметрами, подобранными на двух предыдущих.</p><div class="chart" id="chWf"></div></article>
+      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Карта параметров</h2><div id="pmap"></div></article>
+      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Результат по годам</h2><div class="chart" id="chWf"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Размер позиции</h2><div class="kpi2" id="sizing"></div></article>
     </aside>
   </div>
@@ -547,7 +549,7 @@ function renderScreen() {
 let RADAR_F = 0, SORT = null;
 const RCOLS = [
   ['Пара', r => r.a + '/' + r.b, 'l'], ['Уровень', r => li(r.level), 'l'], ['Z сейчас', r => r.z_now],
-  ['Z, полгода', null, ''], ['До входа', r => isN(r.z_now) ? Math.max(0, CFG.screener.z_in - Math.abs(r.z_now)) : NaN],
+  ['Z, полгода', null, 'c'], ['До входа', r => isN(r.z_now) ? Math.max(0, CFG.screener.z_in - Math.abs(r.z_now)) : NaN],
   ['Полураспад', r => r.half_life], ['ADF p', r => r.p_adf], ['Сделок', r => r.n_trades],
   ['После изд., б.п.', r => r.avg_net_bp], ['Итог, %', r => r['total_%']],
 ];
@@ -567,7 +569,7 @@ function renderRadar() {
   t.tBodies[0].innerHTML = rows.map(r => {
     const near = isN(r.z_now) ? Math.max(0, CFG.screener.z_in - Math.abs(r.z_now)) : NaN;
     return `<tr data-pair="${r.a}/${r.b}"><td><b>${r.a} / ${r.b}</b></td><td class="l">${lvlBar(r.level)} <span class="mut" style="font-size:12px;margin-left:4px">${r.level}</span></td>
-      <td class="num ${Math.abs(r.z_now) >= CFG.screener.z_in ? '' : 'mut'}" style="${Math.abs(r.z_now) >= CFG.screener.z_in ? 'color:var(--accent)' : ''}">${sg(r.z_now, 2)}</td><td>${sparkZ(r)}</td>
+      <td class="num ${Math.abs(r.z_now) >= CFG.screener.z_in ? '' : 'mut'}" style="${Math.abs(r.z_now) >= CFG.screener.z_in ? 'color:var(--accent)' : ''}">${sg(r.z_now, 2)}</td><td class="c">${sparkZ(r)}</td>
       <td class="num">${near === 0 ? '<span class="tag acc">вход</span>' : nf(near, 2)}</td><td class="num">${isN(r.half_life) ? nf(r.half_life, 1) : '∞'}</td><td class="num">${nf(r.p_adf, 3)}</td>
       <td class="num">${r.n_trades ?? '—'}</td><td class="num ${cls(r.avg_net_bp)}">${sg(r.avg_net_bp)}</td>
       <td class="num ${cls(r['total_%'])}">${sg(r['total_%'], 2)}</td></tr>`;
@@ -601,7 +603,7 @@ function hoverLayer(box, xs, W, padL, padR, fmt) {
 }
 function drawSpread(r, upTo = null) {
   const box = $('#chSpread'), res = r._res, P = r._P, s = CFG.screener, cut = r._cut;
-  const W = 900, H1 = 150, H2 = 190, gap = 26, H = H1 + gap + H2 + 22, padL = 44, padR = 70;
+  const W = 900, H1 = 150, H2 = 190, gap = 26, H = H1 + gap + H2 + 22, padL = 30, padR = 66;
   const n = P.dates.length, X = scale(0, n - 1, padL, W - padR);
   const sp = res.spread, smin = Math.min(...sp), smax = Math.max(...sp);
   const Y1 = scale(smin, smax, H1 - 6, 6);
@@ -648,7 +650,7 @@ function drawSpread(r, upTo = null) {
   if (upTo === null) hoverLayer(box, P.dates, W, padL, padR, (i) => `${fdate(P.dates[i])}<br>спред ${nf(sp[i], 4)}<br>Z ${isN(res.z[i]) ? sg(res.z[i], 2) : '—'}`);
 }
 function drawEquity(r, r2, upTo = null) {
-  const box = $('#chEq'), e1 = r._equity, e2 = r2, W = 900, H = 200, padL = 44, padR = 16;
+  const box = $('#chEq'), e1 = r._equity, e2 = r2, W = 900, H = 200, padL = 30, padR = 3;
   const lo = Math.min(...e1, ...e2), hi = Math.max(...e1, ...e2), X = scale(0, e1.length - 1, padL, W - padR), Y = scale(lo, hi, H - 22, 8);
   const lim = upTo === null ? e1.length - 1 : upTo;
   const p = (a) => a.slice(0, lim + 1).map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
@@ -740,7 +742,7 @@ function renderPair() {
   $('#pTitle').innerHTML = `${r.a} <span class="t2">/</span> ${r.b}`;
   const sh = (t) => !DATA.shortKnown || (DATA.shortUnknown || []).includes(t) ? '?' : (DATA.noShort.includes(t) ? 'нет' : 'да');
   $('#pPills').innerHTML = `<span>уровень ${lvlBar(r.level)} <b>${r.level}</b></span><span>оборот менее ликвидной бумаги <b>${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽</b></span><span>шорт ${r.a} <b>${sh(r.a)}</b> · ${r.b} <b>${sh(r.b)}</b></span>`;
-  $('#pBig').innerHTML = `${sg(r['total_%'], 2)}<small>% за ${nf(r._res.testDates.length / 252, 1)} года</small>`;
+  $('#pBig').innerHTML = `${sg(r['total_%'], 2)}<small>% за ${nf(r._res.testDates.length / 252, 1)} года, после издержек</small>`;
   $('#pBig').className = 'bign ' + cls(r['total_%']);
   $('#pStats').innerHTML = `<span>сделок <b>${r.n_trades}</b></span><span>прибыльных <b>${nf(r.share_pos * 100, 0)}%</b></span><span>средняя <b>${sg(r.avg_net_bp)} б.п.</b></span><span>Sharpe <b>${nf(r.sharpe, 2)}</b></span><span>просадка <b>${nf(r['max_dd_%'], 1)}%</b></span><span>profit factor <b>${nf(r.profit_factor, 2)}</b></span>`;
   const on = r.signal !== 'нет' && r.signal !== 'за стопом';
@@ -766,7 +768,7 @@ function renderPair() {
   $('#checks').innerHTML = r.checks.map((grp, k) => `<div class="ckg"><h4><span>${names[k]}</span><span>${grp.filter(c => c[1]).length}/${grp.length}</span></h4>${grp.map(([n, ok]) => `<div class="ck ${ok ? 'ok' : 'no'}"><i></i><span>${esc(checkText(n, r))}</span></div>`).join('')}</div>`).join('');
   $('#ev').innerHTML = `<div>событий<b>${r.ev_n}</b></div><div>среднее<b class="${cls(r.ev_mean_bp)}">${sg(r.ev_mean_bp)} б.п.</b></div><div>разброс<b>${nf(r.ev_std_bp)} б.п.</b></div><div>t-stat<b>${nf(r.ev_t_stat, 2)}</b></div><div>доля в плюс<b>${nf(r.ev_share_pos * 100, 0)}%</b></div><div>издержки на круг<b>${nf(2 * (s.fee * 1e4 + s.slip_bp), 0)} б.п.</b></div>`;
   const bp = PE.businessPlan(r, cfg);
-  $('#bp').innerHTML = `<table class="mini"><thead><tr><th>Прогон</th><th>Маржа, б.п.</th><th>Годовых</th><th>Безубыток, ₽</th></tr></thead><tbody>${bp.map(b => `<tr><td>${b.name}</td><td class="num ${cls(b.margin_bp)}">${sg(b.margin_bp)}</td><td class="num ${cls(b.annual_pct)}">${sg(b.annual_pct, 2)}%</td><td class="num">${isN(b.breakeven) ? (b.breakeven / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' млн' : 'нет'}</td></tr>`).join('')}</tbody></table><p class="sub" style="margin:10px 0 0">Край ${nf(r.avg_gross_bp)} б.п. на сделку, ${nf(r.trades_year, 1)} сделок в год, стоимость риска ${nf(bp[0].risk_bp)} б.п. (доля стопов × средний стоп).</p>`;
+  $('#bp').innerHTML = `<table class="mini"><thead><tr><th>Прогон</th><th>Маржа, б.п.</th><th>Годовых</th><th>Безубыток, ₽</th></tr></thead><tbody>${bp.map(b => `<tr><td>${b.name}</td><td class="num ${cls(b.margin_bp)}">${sg(b.margin_bp)}</td><td class="num ${cls(b.annual_pct)}">${sg(b.annual_pct, 2)}%</td><td class="num">${isN(b.breakeven) ? (b.breakeven / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' млн' : 'нет'}</td></tr>`).join('')}</tbody></table>`;
   const pm = PE.paramMap(r._P, fit, test, s), zi = [1.5, 2.0, 2.5], zo = [0, 0.5, 1];
   const all = pm.flat().filter(isN), amax = Math.max(1e-9, ...all.map(Math.abs));
   $('#pmap').innerHTML = `<table class="mini heat"><thead><tr><th>z_in \\ z_out</th>${zo.map(v => `<th style="text-align:center">${nf(v, 1)}</th>`).join('')}</tr></thead><tbody>${pm.map((row, i) => `<tr><td>${nf(zi[i], 1)}</td>${row.map((v, j) => { const a = Math.abs(v) / amax * 0.35, cur = zi[i] === s.z_in && zo[j] === s.z_out; return `<td style="background:${v >= 0 ? `rgba(63,180,124,${a})` : `rgba(226,87,76,${a})`};${cur ? 'outline:1px solid var(--accent);' : ''}">${sg(v, 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
