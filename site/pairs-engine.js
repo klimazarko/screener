@@ -405,6 +405,13 @@
     const p = w.length / pnl.length, b = mean(w) / -mean(l);
     return pyRound(Math.max(0, p - (1 - p) / b) / 2, 2);
   }
+  // итог по календарным годам из тех же сделок, что и в основном прогоне (год с менее чем 20 днями пропускаем)
+  function yearlyFromRun(dates, net) {
+    const by = new Map();
+    dates.forEach((d, i) => { const y = +d.slice(0, 4); if (!by.has(y)) by.set(y, []); by.get(y).push(net[i]); });
+    return [...by.entries()].sort((p, q) => p[0] - q[0]).filter(([, v]) => v.length >= 20)
+      .map(([year, v]) => ({year, 'total_%': pyRound((v.reduce((e, r) => e * (1 + r), 1) - 1) * 100, 2)}));
+  }
   function screenPair(a, b, prices, cfg, index, extra = {}) {
     const s = cfg.screener, P = alignPair(prices[a], prices[b]), n = P.dates.length;
     const cut = Math.trunc(n * s.fit_share);
@@ -423,7 +430,7 @@
     const st2 = stats(r2.net, r2.trades), lagged = stats(rl.net, rl.trades);
     const a0 = base.avg_gross_bp, a1 = lagged.avg_gross_bp;
     const drop = (a0 && a0 > 0 && isNum(a1)) ? 1 - a1 / a0 : NaN_;
-    const wf = walkForward(P, s);
+    const wf = yearlyFromRun(pick(P.dates, test), res.net);
     const [pRecent, hlRecent] = recentLink(P.la, P.lb, f.beta, s.recent_days);
     const zNow = res.z[n - 1];       // на β подбора, как весь бэктест
     const trades = res.trades, stops = trades.filter(t => t.exit === 'стоп');
@@ -476,7 +483,7 @@
        ['t-stat сделок', r.t_stat >= g.t_stat_min],
        ['KPSS не против', r.p_kpss > g.p_kpss_min],
        ['связь на тесте', r.p_adf_test < g.p_adf_test_max],
-       ['walk-forward', r.wf_pos_share >= g.wf_pos_share_min],
+       ['годы в плюсе', r.wf_pos_share >= g.wf_pos_share_min],
        ['leak-тест', r.leak === 'чисто'],
        ['Sharpe не больше 2', r.sharpe <= 2]],
       [['шорт проверен', cfg.short_known !== false && !(cfg.short_unknown || []).some(t => t === r.a || t === r.b)],
@@ -532,7 +539,7 @@
 
   const PE = {pyRound, mean, std, ols, slope, normCdf, adf, adfP, kpssP, halfLife, adjustSplits, adjustDividends, exIndex, check,
               candidatePairs, fundTickers, pairType, prepareBase, fitPair, zWindow, zscore, eventStudyZ, marketBeta, recentLink, signals, backtestPair,
-              stats, runWindow, walkForward, paramMap, alignPair, screenPair, grade, signalText, kellyHalf, unitEconomics,
+              stats, runWindow, walkForward, yearlyFromRun, paramMap, alignPair, screenPair, grade, signalText, kellyHalf, unitEconomics,
               businessPlan, run, LEVELS, pick};
   if (typeof module !== 'undefined' && module.exports) module.exports = PE; else root.PE = PE;
 })(typeof window !== 'undefined' ? window : globalThis);

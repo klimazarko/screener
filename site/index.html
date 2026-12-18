@@ -492,7 +492,7 @@ function reason(r) {
     't-stat сделок': `t-stat сделок ${nf(r.t_stat, 2)}, нужно от ${nf(g.t_stat_min, 1)}: край неотличим от шума`,
     'KPSS не против': `KPSS p = ${nf(r.p_kpss, 3)}: тест видит тренд в спреде`,
     'связь на тесте': `на проверке связь слабеет: ADF p = ${nf(r.p_adf_test, 3)}`,
-    'walk-forward': `в walk-forward в плюсе ${nf(r.wf_pos_share * 100, 0)}% лет, нужно от ${nf(g.wf_pos_share_min * 100, 0)}%`,
+    'годы в плюсе': `лет в плюсе ${nf(r.wf_pos_share * 100, 0)}%, нужно от ${nf(g.wf_pos_share_min * 100, 0)}%`,
     'leak-тест': `сдвиг на бар съедает ${nf(r.leak_drop * 100, 0)}% результата`,
     'Sharpe не больше 2': `Sharpe ${nf(r.sharpe, 2)}: выше 2 сначала ищем ошибку`,
     'ликвидность': `оборот менее ликвидной бумаги ${nf(r.turnover_mln, 1)} млн ₽ в день, нужно от ${g.min_turnover_mln}`,
@@ -509,7 +509,7 @@ function reason(r) {
 /* ===================== экран «Скринер» ===================== */
 const GROUPS = [
   [4, 'Топовый', 'все условия выполнены, сигнал сегодня'],
-  [3, 'Отличный', 'пережила издержки ×2 и walk-forward, ждём сигнала'],
+  [3, 'Отличный', 'пережила издержки ×2 и плюсовые годы, ждём сигнала'],
   [2, 'Хороший', 'на новых данных заработала больше издержек'],
   [1, 'Базовый', 'связь есть, бумаги торгуемы, но на новых данных не заработала'],
   [0, 'Нет связи', 'связи нет, либо мало оборота или нет шорта'],
@@ -663,7 +663,7 @@ function drawEquity(r, r2, upTo = null) {
 }
 function drawWf(r) {
   const wf = r._wf, box = $('#chWf'), W = 300, H = 170;
-  if (!wf.length) { box.innerHTML = '<p class="mut">Истории меньше трёх лет.</p>'; return; }
+  if (!wf.length) { box.innerHTML = '<p class="mut">Для годового разреза мало данных.</p>'; return; }
   const v = wf.map(w => w['total_%']), lo = Math.min(0, ...v), hi = Math.max(0, ...v), Y = scale(lo, hi, H - 36, 14), bw = (W - 20) / wf.length;
   let g = svgEl(W, H) + `<line x1="10" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line-2)"/>`;
   wf.forEach((w, i) => {
@@ -786,7 +786,7 @@ function checkText(n, r) {
     't-stat сделок': `t-stat ${nf(r.t_stat, 2)} (от ${nf(g.t_stat_min, 1)})`,
     'KPSS не против': `KPSS p = ${nf(r.p_kpss, 3)} (> ${nf(g.p_kpss_min, 2)})`,
     'связь на тесте': `ADF p на проверке ${nf(r.p_adf_test, 4)}`,
-    'walk-forward': `лет в плюсе ${nf(r.wf_pos_share * 100, 0)}% из ${r.wf_years}`,
+    'годы в плюсе': `лет в плюсе ${nf(r.wf_pos_share * 100, 0)}% из ${r.wf_years}`,
     'leak-тест': `сдвиг на бар: ${isN(r.leak_drop) ? 'теряется ' + nf(r.leak_drop * 100, 0) + '%' : 'нет данных'}`,
     'Sharpe не больше 2': `Sharpe ${nf(r.sharpe, 2)}`,
     'ликвидность': `оборот ${nf(r.turnover_mln, r.turnover_mln < 10 ? 1 : 0)} млн ₽ (от ${g.min_turnover_mln})`,
