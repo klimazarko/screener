@@ -17,13 +17,19 @@
   python pairs_screener.py --plot SBER SBERP   график спреда и Z с сигналами
 """
 import argparse
+import json
+import fcntl
+import time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np, pandas as pd
 import yaml
 
 from pairs_backtest import param_map, run_window, stats, yearly_from_run
 from pairs_data import (candidate_pairs, describe_base, download, exchange_list,
-                        load_index, prepare_base)
+                        load_index, prepare_base, refresh_from_site)
 from pairs_research import (adf_pvalue, event_study_z, market_beta,
                             recent_link, zscore)
 from unit_economics import unit_economics
@@ -46,7 +52,8 @@ def screen_pair(a, b, prices, cfg, index_close=None):
     # шаг 1: связь на обучающем окне и событийный анализ (до стратегии)
     f, res = run_window(la, lb, fit, test, s)
     hl = f["half_life"]
-    row = {"a": a, "b": b, "beta": round(f["beta"], 3),
+    row = {"a": a, "b": b, "price_date": df.index[-1].strftime("%Y-%m-%d"),
+           "beta": round(f["beta"], 3),
            "p_adf": round(f["p_adf"], 4), "p_kpss": round(f["p_kpss"], 3),
            "half_life": round(hl, 1) if np.isfinite(hl) else np.inf,
            "beta_drift": round(f["beta_drift"], 2)}
@@ -94,6 +101,11 @@ def screen_pair(a, b, prices, cfg, index_close=None):
         "exits": ", ".join(f"{k}:{(trades['выход'] == k).sum()}"
                            for k in ["возврат", "стоп", "время", "открыта"]),
         "z_now": round(z_now, 2),
+        "spread_now": round(float(res["spread"].iloc[-1]), 6),
+        "spread_mean": round(float(res["spread"].rolling(res["window"]).mean().shift(1).iloc[-1]), 6),
+        "live_beta": float(f["beta"]),
+        "live_floor": float(res["spread"][fit].std() * s["sigma_floor"]),
+        "live_history": json.dumps(res["spread"].tail(res["window"] + 1).tolist()),
         "h_shares": round(f["beta"] * df["a"].iloc[-1] / df["b"].iloc[-1], 3),
         "turnover_mln": round(min(cfg["_turnover"][a], cfg["_turnover"][b]) / 1e6, 1)})
     row["уровень"], row["почему_не_выше"] = grade(row, cfg)
@@ -253,15 +265,62 @@ SHORT = ["a", "b", "уровень", "почему_не_выше", "сигнал
          "half_life", "ev_mean_bp", "n_trades", "avg_net_bp", "t_stat",
          "total_%", "wf_pos_share", "проверить"]
 
+def refresh_snapshot(config_path="screener.yaml", max_age=60):
+    """Один расчёт за раз для бота и фоновой рассылки."""
+    cfg = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
+    out = Path(cfg["out_file"])
+    with open(".screener-refresh.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if max_age and out.exists() and time.time() - out.stat().st_mtime < max_age:
+            return pd.read_csv(out, encoding="utf-8-sig")
+        try:
+            quoted = refresh_from_site(cfg)
+            cfg["_max_price_age_days"] = 14
+            table = run(cfg)
+            if table.empty:
+                raise RuntimeError("Ни одной пары не рассчитано")
+            table["quote_mode"] = [
+                "последние сделки" if a in quoted and b in quoted else "дневные свечи"
+                for a, b in zip(table["a"], table["b"])
+            ]
+            tmp = out.with_suffix(".tmp")
+            table.to_csv(tmp, index=False, encoding="utf-8-sig")
+            tmp.replace(out)
+            print(f"Расчёт обновлён: {len(table)} пар.", flush=True)
+            return table
+        except Exception as exc:
+            print(f"Обновление скринера не удалось: {type(exc).__name__}: {exc}", flush=True)
+            raise
+
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("--download", action="store_true",
                       help="сначала выгрузить базу с MOEX ISS")
     args.add_argument("--config", default="screener.yaml")
     args.add_argument("--plot", nargs=2, metavar=("A", "B"))
+    args.add_argument("--telegram-bot", action="store_true")
+    args.add_argument("--telegram-scan", action="store_true")
+    args.add_argument("--market-hours", action="store_true")
     args = args.parse_args()
 
     cfg = yaml.safe_load(open(args.config, encoding="utf-8"))
+    if args.telegram_bot:
+        from telegram_notify import run_telegram_bot
+        run_telegram_bot(args.config, refresh_snapshot)
+        raise SystemExit
+    if args.telegram_scan:
+        if args.market_hours:
+            now = datetime.now(ZoneInfo("Europe/Moscow"))
+            if now.weekday() >= 5 or not (590 <= now.hour * 60 + now.minute <= 1430):
+                raise SystemExit
+        from telegram_notify import notify_signals
+        table = refresh_snapshot(args.config, max_age=0)
+        if args.market_hours and "price_date" in table:
+            today = datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat()
+            table = table[table["price_date"] == today]
+        if not args.market_hours:
+            notify_signals(table, cfg)
+        raise SystemExit
     if args.download:
         download(cfg)
     if args.plot:

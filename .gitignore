@@ -16,3 +16,10 @@ __pycache__/
 node_modules/
 .vercel/
 .DS_Store
+
+!.env.example
+.telegram_*.json
+.telegram_*.tmp
+.screener-refresh.lock
+logs/
+launchd/*.plist

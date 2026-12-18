@@ -8,14 +8,17 @@
   скачок больше 30% не удаляем молча: корректируем сплит или исключаем
   бумагу с указанием причины
 """
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from moex import INDEX_BASE, adjust_splits, build_base, check, securities
+from moex import (BASE, INDEX_BASE, adjust_splits, build_base, candles, check,
+                  last_prices, securities)
 
 PRICE_COLS = ["open", "high", "low", "close"]
 
@@ -65,6 +68,89 @@ def download(cfg):
     print(f"пар к проверке {len(pairs)}, бумаг {len(tickers)}")
     build_base(tickers, cfg["start"], folder=str(raw))
     build_base([cfg["index"]], cfg["start"], folder=str(raw), base=INDEX_BASE)
+
+
+def refresh_from_site(cfg):
+    """Докачивает хвост свечей через сайт; сохраняет историю между запусками."""
+    base, raw = Path(cfg["base_folder"]), Path(cfg["raw_folder"])
+    base.mkdir(parents=True, exist_ok=True)
+    raw.mkdir(parents=True, exist_ok=True)
+    today = datetime.now(ZoneInfo("Europe/Moscow")).date()
+    files = sorted(base.glob("universe_*.csv"))
+    if not files or files[-1].stem != f"universe_{today}":
+        try:
+            secs = securities()
+            if secs.empty:
+                raise ValueError("Пустой список бумаг")
+            secs.to_csv(base / f"universe_{today}.csv", index=False)
+        except (OSError, ValueError, KeyError) as exc:
+            if not files:
+                raise RuntimeError("Не удалось получить список бумаг с сайта") from exc
+            print("Используется сохранённый список бумаг.", flush=True)
+        except Exception:
+            if not files:
+                raise RuntimeError("Не удалось получить список бумаг с сайта") from None
+            print("Используется сохранённый список бумаг.", flush=True)
+    secids, _ = exchange_list(cfg)
+    pairs = candidate_pairs(cfg, secids)
+    tickers = sorted({t for pair in pairs for t in pair} | {cfg["index"]})
+    if not pairs:
+        raise RuntimeError("В списке бумаг нет пар")
+
+    def update(t):
+        path = raw / f"{t}.parquet"
+        old = pd.read_parquet(path) if path.exists() else None
+        start = cfg["start"]
+        if old is not None and not old.empty:
+            start = max(pd.Timestamp(cfg["start"]), old.index[-1] - timedelta(days=7)).date().isoformat()
+        fresh = candles(t, start, base=INDEX_BASE if t == cfg["index"] else BASE)
+        if fresh.empty:
+            print(f"Сайт не вернул новых свечей для {t}.", flush=True)
+            return
+        merged = pd.concat([old, fresh]) if old is not None else fresh
+        merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+        tmp = path.with_suffix(".tmp")
+        merged.to_parquet(tmp)
+        tmp.replace(path)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(update, tickers))
+
+    # Если сайт отдаёт последние сделки, обновляем дневную свечу как в браузере.
+    # При недоступности котировок остаются дневные свечи, полученные выше.
+    quoted = set()
+    try:
+        quotes = last_prices()
+    except Exception as exc:
+        print(f"Последние сделки недоступны ({type(exc).__name__}); используются свечи.", flush=True)
+        return quoted
+    for _, q in quotes.iterrows():
+        t, price, volume = q["SECID"], q["LAST"], q["VOLTODAY"]
+        day = str(q["SYSTIME"])[:10]
+        if t not in tickers or not pd.notna(price) or not pd.notna(volume) or price <= 0 or volume <= 0:
+            continue
+        if day != today.isoformat():
+            continue
+        path = raw / f"{t}.parquet"
+        if not path.exists():
+            continue
+        df = pd.read_parquet(path)
+        stamp = pd.Timestamp(day)
+        if df.empty or df.index[-1].normalize() > stamp:
+            continue
+        if df.index[-1].normalize() == stamp:
+            ix = df.index[-1]
+            df.loc[ix, "close"] = price
+            df.loc[ix, "high"] = max(df.loc[ix, "high"], price)
+            df.loc[ix, "low"] = min(df.loc[ix, "low"], price)
+            df.loc[ix, "volume"] = volume
+        else:
+            df.loc[stamp] = [price, price, price, price, volume]
+        tmp = path.with_suffix(".tmp")
+        df.to_parquet(tmp)
+        tmp.replace(path)
+        quoted.add(t)
+    return quoted
 
 
 # 3. Корректировка и описание базы -----------------------------------------
@@ -126,6 +212,12 @@ def prepare_base(cfg, tickers):
             continue
         df = pd.read_parquet(path)
         df = df[~df.index.duplicated()].sort_index()
+        max_age = cfg.get("_max_price_age_days")
+        if df.empty or (max_age is not None and
+                        (datetime.now(ZoneInfo("Europe/Moscow")).date() - df.index[-1].date()).days > max_age):
+            row["исключена"] = "нет свежих свечей"
+            rows.append(row)
+            continue
         splits = cfg.get("splits", {}).get(t)
         if splits:
             df = adjust_splits(df, splits)
