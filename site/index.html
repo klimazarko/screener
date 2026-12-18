@@ -335,7 +335,6 @@ body.replay .rp-leg{display:inline!important}
     </div>
     <aside class="pcol">
       <article class="card"><h2>Критерии</h2><div class="checks" id="checks"></div></article>
-      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Событийный анализ</h2><div class="kpi2" id="ev"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Юнит-экономика</h2><div id="bp"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Карта параметров</h2><div id="pmap"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Результат по годам</h2><div class="chart" id="chWf"></div></article>
@@ -762,7 +761,6 @@ function renderPair() {
   // глазами скринера
   const names = ['Базовый', 'Хороший', 'Отличный', 'Топовый'];
   $('#checks').innerHTML = r.checks.map((grp, k) => `<div class="ckg"><h4><span>${names[k]}</span><span>${grp.filter(c => c[1]).length}/${grp.length}</span></h4>${grp.map(([n, ok]) => `<div class="ck ${ok ? 'ok' : 'no'}"><i></i><span>${esc(checkText(n, r))}</span></div>`).join('')}</div>`).join('');
-  $('#ev').innerHTML = `<div>событий<b>${r.ev_n}</b></div><div>среднее<b class="${cls(r.ev_mean_bp)}">${sg(r.ev_mean_bp)} б.п.</b></div><div>разброс<b>${nf(r.ev_std_bp)} б.п.</b></div><div>t-stat<b>${nf(r.ev_t_stat, 2)}</b></div><div>доля в плюс<b>${nf(r.ev_share_pos * 100, 0)}%</b></div><div>издержки на круг<b>${nf(2 * (s.fee * 1e4 + s.slip_bp), 0)} б.п.</b></div>`;
   const bp = PE.businessPlan(r, cfg);
   $('#bp').innerHTML = `<table class="mini"><thead><tr><th>Прогон</th><th>Маржа, б.п.</th><th>Годовых</th><th>Безубыток, ₽</th></tr></thead><tbody>${bp.map(b => `<tr><td>${b.name}</td><td class="num ${cls(b.margin_bp)}">${sg(b.margin_bp)}</td><td class="num ${cls(b.annual_pct)}">${sg(b.annual_pct, 2)}%</td><td class="num">${isN(b.breakeven) ? (b.breakeven / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' млн' : 'нет'}</td></tr>`).join('')}</tbody></table>`;
   const pm = PE.paramMap(r._P, fit, test, s), zi = [1.5, 2.0, 2.5], zo = [0, 0.5, 1];
