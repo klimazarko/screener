@@ -201,7 +201,6 @@ body.replay .rp-leg{display:inline!important}
 .sec.wide{grid-column:span 2}
 .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
 .fgrid .fld:nth-last-child(-n+2){border-bottom:0}
-.lvl-sub{color:var(--text-2);font-size:12.5px;line-height:1.4;min-height:35px;margin:2px 0 4px}
 #setgrid>.applybox{grid-column:1/-1}
 .applybox{display:flex;flex-direction:column;gap:8px}
 .applybox .btn{width:100%;min-height:48px;border-radius:12px}
@@ -375,29 +374,25 @@ const DEFAULT = {
 };
 const FIELDS = [
   ['Стратегия', 'screener', [
-    ['z_in', 'Вход, |Z|', 'вход при отклонении спреда'], ['z_out', 'Выход, |Z|', 'возврат к среднему'], ['z_stop', 'Стоп, |Z|', 'разрыв связи'],
-    ['max_hold_hl', 'Выход по времени, полураспадов', 'ближе к 4: связь слабеет'], ['z_window_hl', 'Окно Z, полураспадов', 'длина окна среднего и σ'],
-    ['fit_share', 'Доля истории на подбор', 'остальное проверка']]],
+    ['z_in', 'Вход, |Z|', ''], ['z_out', 'Выход, |Z|', ''], ['z_stop', 'Стоп, |Z|', ''],
+    ['max_hold_hl', 'Выход по времени, полураспадов', ''], ['z_window_hl', 'Окно Z, полураспадов', ''],
+    ['fit_share', 'Доля истории на подбор', '']]],
   ['Издержки', 'screener', [
-    ['fee', 'Комиссия на операцию, доля', '0,0005 = 0,05%, впишите свой тариф'], ['slip_bp', 'Проскальзывание на операцию, б.п.', '0,1–0,5% на операцию']]],
+    ['fee', 'Комиссия на операцию, доля', ''], ['slip_bp', 'Проскальзывание на операцию, б.п.', '']]],
   ['Базовый', 'grade', [
     ['p_adf_max', 'ADF p меньше', ''], ['hl_min', 'Полураспад от, дней', ''], ['hl_max', 'Полураспад до, дней', ''],
-    ['min_turnover_mln', 'Оборот менее ликвидной бумаги от, млн ₽', '']],
-    'Связь есть, бумагами можно торговать'],
+    ['min_turnover_mln', 'Оборот менее ликвидной бумаги от, млн ₽', '']]],
   ['Хороший', 'grade', [
     ['min_events', 'Событий не меньше', ''], ['min_trades', 'Сделок на проверке не меньше', ''],
-    ['beta_drift_max', 'Сдвиг β не больше', ''], ['market_beta_max', '|Бета к IMOEX| не больше', '']],
-    'На новых данных заработала больше издержек'],
+    ['beta_drift_max', 'Сдвиг β не больше', ''], ['market_beta_max', '|Бета к IMOEX| не больше', '']]],
   ['Отличный', 'grade', [
     ['t_stat_min', 't-stat сделок не ниже', ''], ['p_kpss_min', 'KPSS p больше', ''], ['p_adf_test_max', 'ADF p на проверке меньше', ''],
-    ['wf_pos_share_min', 'Доля лет в плюсе не меньше', '']],
-    'Результат не случайный, выдерживает ухудшение условий'],
+    ['wf_pos_share_min', 'Доля лет в плюсе не меньше', '']]],
   ['Топовый', 'grade', [
-    ['p_adf_recent_max', 'ADF p за последний год меньше', ''], ['hl_growth_max', 'Рост полураспада не больше, раз', '']],
-    'Все условия выполнены, и сигнал есть сегодня'],
+    ['p_adf_recent_max', 'ADF p за последний год меньше', ''], ['hl_growth_max', 'Рост полураспада не больше, раз', '']]],
   ['Бизнес-план', 'business', [
     ['capital', 'Капитал, ₽', ''], ['capital_share', 'Доля капитала в сделке', ''], ['fixed_costs', 'Постоянные расходы, ₽ в год', ''],
-    ['risk_bp_min', 'Стоимость риска не ниже, б.п.', 'запас на разрыв связи']]],
+    ['risk_bp_min', 'Стоимость риска не ниже, б.п.', '']]],
 ];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 // логика настроек: числа должны иметь смысл вместе (выход ближе к нулю, чем вход, стоп дальше входа и т. д.)
@@ -808,7 +803,7 @@ function renderSettings() {
   // сверху четыре уровня по отдельности, ниже две широкие карточки одинаковой длины: «Стратегия» и «Издержки и бизнес-план»
   const fld = (sec, [k, lab, hint]) => `<div class="fld"><label for="f-${sec}-${k}">${lab}</label><input id="f-${sec}-${k}" data-sec="${sec}" data-k="${k}" inputmode="decimal" value="${String(CFG[sec][k]).replace('.', ',')}">${hint ? `<small>${hint}</small>` : ''}</div>`;
   const box = $('#applyBox');
-  const lvl = (i) => { const [title, sec, fl, sub] = FIELDS[i]; return `<article class="card sec lvl"><p class="eyebrow">${title}</p><p class="lvl-sub">${sub}</p>${fl.map(f => fld(sec, f)).join('')}</article>`; };
+  const lvl = (i) => { const [title, sec, fl] = FIELDS[i]; return `<article class="card sec lvl"><p class="eyebrow">${title}</p>${fl.map(f => fld(sec, f)).join('')}</article>`; };
   const wide = (ix) => `<article class="card sec wide">${ix.map((i, j) => { const [title, sec, fl] = FIELDS[i]; return `<p class="eyebrow${j ? ' sub2' : ''}">${title}</p><div class="fgrid">${fl.map(f => fld(sec, f)).join('')}</div>`; }).join('')}</article>`;
   $('#setgrid').innerHTML = [2, 3, 4, 5].map(lvl).join('') + wide([0]) + wide([1, 6]);
   $('#setgrid').appendChild(box);
