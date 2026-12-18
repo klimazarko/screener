@@ -198,10 +198,20 @@ body.replay .rp-leg{display:inline!important}
 .fld label{font-size:13.5px}
 .fld small{grid-column:1/-1;color:var(--text-3);font-size:12px;line-height:1.4}
 .fld input{width:100%;background:var(--surface-2);border:1px solid var(--line-2);border-radius:7px;padding:6px 9px;text-align:right;font-family:var(--mono);font-size:13px}
-.setcol{display:flex;flex-direction:column;gap:16px}
-.setcol>.sec{flex:1}
+.sec.wide{grid-column:span 2}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.fgrid .fld:nth-last-child(-n+2){border-bottom:0}
+.lvl-sub{color:var(--text-2);font-size:12.5px;line-height:1.4;min-height:35px;margin:2px 0 4px}
+.lvl-note{margin-top:auto;padding-top:14px;color:var(--text-3);font-size:12px;line-height:1.4}
+.lvl-note span{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+#setgrid>.applybox{grid-column:1/-1}
 .applybox{display:flex;flex-direction:column;gap:8px}
 .applybox .btn{width:100%;min-height:48px;border-radius:12px}
+#setgrid>.applybox{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+#setgrid>.applybox::before{content:'Изменения применятся ко всем парам';color:var(--text-3);font-size:13px}
+#setgrid>.applybox:has(#setMsg:not(:empty))::before{display:none}
+#setgrid>.applybox #setMsg{flex:1}
+#setgrid>.applybox .btn{width:auto;min-width:240px;padding:0 36px}
 #setMsg{font-size:12.5px}
 #setMsg:empty{display:none}
 .btn{background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:8px 16px;font-weight:700;font-size:13.5px}
@@ -234,6 +244,8 @@ body.replay .rp-leg{display:inline!important}
   .top{padding:10px 14px} main{padding:14px}
   .hdr-r{align-items:flex-start} .status{justify-content:flex-start} .asof{width:100%}
   .setgrid{grid-template-columns:1fr}
+  #setgrid>.applybox{flex-direction:column;align-items:stretch}#setgrid>.applybox .btn{width:100%}
+  .sec.wide{grid-column:auto}.fgrid{grid-template-columns:1fr}.fgrid .fld:nth-last-child(2){border-bottom:1px solid var(--line)}
 }
 </style>
 </head>
@@ -372,15 +384,21 @@ const FIELDS = [
     ['fit_share', 'Доля истории на подбор', 'остальное проверка']]],
   ['Издержки', 'screener', [
     ['fee', 'Комиссия на операцию, доля', '0,0005 = 0,05%, впишите свой тариф'], ['slip_bp', 'Проскальзывание на операцию, б.п.', '0,1–0,5% на операцию']]],
-  ['Базовый и Хороший', 'grade', [
+  ['Базовый', 'grade', [
     ['p_adf_max', 'ADF p меньше', ''], ['hl_min', 'Полураспад от, дней', ''], ['hl_max', 'Полураспад до, дней', ''],
+    ['min_turnover_mln', 'Оборот менее ликвидной бумаги от, млн ₽', 'ниже: бумага неторгуема']],
+    'Связь есть, бумагами можно торговать', 'Шорт по обеим бумагам'],
+  ['Хороший', 'grade', [
     ['min_events', 'Событий не меньше', ''], ['min_trades', 'Сделок на проверке не меньше', ''],
-    ['beta_drift_max', 'Сдвиг β не больше', ''], ['market_beta_max', '|Бета к IMOEX| не больше', ''],
-    ['min_turnover_mln', 'Оборот менее ликвидной бумаги от, млн ₽', 'ниже: бумага неторгуема']]],
-  ['Отличный и Топовый', 'grade', [
+    ['beta_drift_max', 'Сдвиг β не больше', ''], ['market_beta_max', '|Бета к IMOEX| не больше', '']],
+    'На новых данных заработала больше издержек', 'Событие больше издержек. После издержек в плюсе'],
+  ['Отличный', 'grade', [
     ['t_stat_min', 't-stat сделок не ниже', ''], ['p_kpss_min', 'KPSS p больше', ''], ['p_adf_test_max', 'ADF p на проверке меньше', ''],
-    ['wf_pos_share_min', 'Доля лет в плюсе не меньше', ''],
-    ['p_adf_recent_max', 'ADF p за последний год меньше', ''], ['hl_growth_max', 'Рост полураспада не больше, раз', '']]],
+    ['wf_pos_share_min', 'Доля лет в плюсе не меньше', '']],
+    'Результат не случайный, выдерживает ухудшение условий', 'Издержки ×2 в плюсе. Тест на утечку. Sharpe не больше 2'],
+  ['Топовый', 'grade', [
+    ['p_adf_recent_max', 'ADF p за последний год меньше', ''], ['hl_growth_max', 'Рост полураспада не больше, раз', '']],
+    'Все условия выполнены, и сигнал есть сегодня', 'Список шортов получен из T-API. Сигнал на вход сегодня'],
   ['Бизнес-план', 'business', [
     ['capital', 'Капитал, ₽', ''], ['capital_share', 'Доля капитала в сделке', ''], ['fixed_costs', 'Постоянные расходы, ₽ в год', ''],
     ['risk_bp_min', 'Стоимость риска не ниже, б.п.', 'запас на разрыв связи']]],
@@ -791,12 +809,13 @@ function checkText(n, r) {
 
 /* ===================== экран «Настройки» ===================== */
 function renderSettings() {
-  // 4 колонки одинаковой высоты: «Издержки» и «Бизнес-план» в одной карточке
+  // сверху четыре уровня по отдельности, ниже две широкие карточки одинаковой длины: «Стратегия» и «Издержки и бизнес-план»
   const fld = (sec, [k, lab, hint]) => `<div class="fld"><label for="f-${sec}-${k}">${lab}</label><input id="f-${sec}-${k}" data-sec="${sec}" data-k="${k}" inputmode="decimal" value="${String(CFG[sec][k]).replace('.', ',')}">${hint ? `<small>${hint}</small>` : ''}</div>`;
-  const COLS = [[0], [1, 4], [2], [3]];
-  const box = $('#applyBox'), card = (ix) => `<article class="card sec">${ix.map((i, j) => { const [title, sec, fl] = FIELDS[i]; return `<p class="eyebrow${j ? ' sub2' : ''}">${title}</p>${fl.map(f => fld(sec, f)).join('')}`; }).join('')}</article>`;
-  $('#setgrid').innerHTML = COLS.map((ix, k) => k === COLS.length - 1 ? `<div class="setcol">${card(ix)}</div>` : card(ix)).join('');
-  $('#setgrid').lastElementChild.appendChild(box);
+  const box = $('#applyBox');
+  const lvl = (i) => { const [title, sec, fl, sub, note] = FIELDS[i]; return `<article class="card sec lvl"><p class="eyebrow">${title}</p><p class="lvl-sub">${sub}</p>${fl.map(f => fld(sec, f)).join('')}<p class="lvl-note"><span>Также проверяется</span>${note}</p></article>`; };
+  const wide = (ix) => `<article class="card sec wide">${ix.map((i, j) => { const [title, sec, fl] = FIELDS[i]; return `<p class="eyebrow${j ? ' sub2' : ''}">${title}</p><div class="fgrid">${fl.map(f => fld(sec, f)).join('')}</div>`; }).join('')}</article>`;
+  $('#setgrid').innerHTML = [2, 3, 4, 5].map(lvl).join('') + wide([0]) + wide([1, 6]);
+  $('#setgrid').appendChild(box);
 }
 async function applySettings() {
   const u = {screener: {}, grade: {}, business: {}};
