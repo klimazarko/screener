@@ -4,8 +4,8 @@
 выход по времени через несколько полураспадов.
 Позиция сдвинута на день (сигнал вчера, позиция сегодня), издержки
 считаются на каждой смене позиции, 4 операции на круг.
-Проверки: тест на заглядывание (сдвиг на бар), walk-forward (2 года подбор,
-1 год проверка), карта параметров.
+Проверки: тест на заглядывание (сдвиг на бар), итог по годам из тех же сделок,
+карта параметров.
 """
 import numpy as np, pandas as pd
 
@@ -154,6 +154,18 @@ def walk_forward_pair(la, lb, s, years_fit=2):
         rows.append({"year": y, "n_trades": st["n_trades"],
                      "total_%": st["total_%"], "sharpe": st["sharpe"]})
     return pd.DataFrame(rows)
+
+
+def yearly_from_run(net, min_days=20):
+    """Итог по календарным годам из тех же сделок, что и в основном прогоне.
+
+    net: дневная доходность на проверочном окне (индекс по датам). Год, в котором
+    меньше min_days дней, пропускаем. Годы дают тот же итог, что и «Доходность»."""
+    rows = []
+    for y, g in net.groupby(net.index.year):
+        if len(g) >= min_days:
+            rows.append({"year": int(y), "total_%": round(((1 + g).prod() - 1) * 100, 2)})
+    return pd.DataFrame(rows, columns=["year", "total_%"])
 
 
 def param_map(la, lb, fit, test, s, z_ins=(1.5, 2.0, 2.5), z_outs=(0.0, 0.5, 1.0)):

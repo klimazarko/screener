@@ -8,7 +8,7 @@
 Модули:
   pairs_data.py       база истории: список биржи, выгрузка, проверки, поправки
   pairs_research.py   связь пары, Z-score, событийный анализ, бета к рынку
-  pairs_backtest.py   правила, бэктест, метрики, walk-forward, карта параметров
+  pairs_backtest.py   правила, бэктест, метрики, итог по годам, карта параметров
   pairs_screener.py   этот файл: уровни сигнала, бизнес-план, таблица, график
 
 Запуск (Terminal, из папки проекта):
@@ -21,7 +21,7 @@ import argparse
 import numpy as np, pandas as pd
 import yaml
 
-from pairs_backtest import param_map, run_window, stats, walk_forward_pair
+from pairs_backtest import param_map, run_window, stats, yearly_from_run
 from pairs_data import (candidate_pairs, describe_base, download, exchange_list,
                         load_index, prepare_base)
 from pairs_research import (adf_pvalue, event_study_z, market_beta,
@@ -65,7 +65,7 @@ def screen_pair(a, b, prices, cfg, index_close=None):
     lagged = stats(rl["net"], rl["trades"])
     a0, a1 = base["avg_gross_bp"], lagged["avg_gross_bp"]
     drop = 1 - a1 / a0 if a0 and a0 > 0 and not np.isnan(a1) else np.nan
-    wf = walk_forward_pair(la, lb, s)
+    wf = yearly_from_run(res["net"])
     trades = res["trades"]
 
     # шаг 3: жива ли связь сейчас, рыночная бета, сегодняшний сигнал
@@ -142,7 +142,7 @@ def grade(r, cfg):
          ("t-stat сделок", r["t_stat"] >= g["t_stat_min"]),
          ("KPSS не против", r["p_kpss"] > g["p_kpss_min"]),
          ("связь на тесте", r["p_adf_test"] < g["p_adf_test_max"]),
-         ("walk-forward", r["wf_pos_share"] >= g["wf_pos_share_min"]),
+         ("годы в плюсе", r["wf_pos_share"] >= g["wf_pos_share_min"]),
          ("leak-тест", r["leak"] == "чисто"),
          ("Sharpe не больше 2", r["sharpe"] <= 2)],
         [("связь жива сейчас", r["p_adf_recent"] < g["p_adf_recent_max"]),
@@ -290,5 +290,6 @@ if __name__ == "__main__":
         fit = pd.Series(np.arange(len(df)) < cut, index=df.index)
         print(f"\nкарта параметров {a}/{b}, итог теста в %:")
         print(param_map(la, lb, fit, ~fit, cfg["screener"]).round(2).to_string())
-        print(f"\nwalk-forward {a}/{b}:")
-        print(walk_forward_pair(la, lb, cfg["screener"]).to_string(index=False))
+        print(f"\nрезультат по годам {a}/{b}:")
+        _, res = run_window(la, lb, fit, ~fit, cfg["screener"])
+        print(yearly_from_run(res["net"]).to_string(index=False))
