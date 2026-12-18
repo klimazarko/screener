@@ -198,6 +198,7 @@ body.replay .rp-leg{display:inline!important}
 .fld label{font-size:13.5px}
 .fld small{grid-column:1/-1;color:var(--text-3);font-size:12px;line-height:1.4}
 .fld input{width:100%;background:var(--surface-2);border:1px solid var(--line-2);border-radius:7px;padding:6px 9px;text-align:right;font-family:var(--mono);font-size:13px}
+#bp th,#bp td{white-space:nowrap}
 .sec.wide{grid-column:span 2}
 .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
 .fgrid .fld:nth-last-child(-n+2){border-bottom:0}
@@ -335,7 +336,7 @@ body.replay .rp-leg{display:inline!important}
     </div>
     <aside class="pcol">
       <article class="card"><h2>Критерии</h2><div class="checks" id="checks"></div></article>
-      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Юнит-экономика</h2><div id="bp"></div></article>
+      <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Окупаемость</h2><div id="bp"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Карта параметров</h2><div id="pmap"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Результат по годам</h2><div class="chart" id="chWf"></div></article>
       <article class="card"><h2 class="eyebrow" style="margin:0 0 12px">Размер позиции</h2><div class="kpi2" id="sizing"></div></article>
@@ -762,7 +763,8 @@ function renderPair() {
   const names = ['Базовый', 'Хороший', 'Отличный', 'Топовый'];
   $('#checks').innerHTML = r.checks.map((grp, k) => `<div class="ckg"><h4><span>${names[k]}</span><span>${grp.filter(c => c[1]).length}/${grp.length}</span></h4>${grp.map(([n, ok]) => `<div class="ck ${ok ? 'ok' : 'no'}"><i></i><span>${esc(checkText(n, r))}</span></div>`).join('')}</div>`).join('');
   const bp = PE.businessPlan(r, cfg);
-  $('#bp').innerHTML = `<table class="mini"><thead><tr><th>Прогон</th><th>Маржа, б.п.</th><th>Годовых</th><th>Безубыток, ₽</th></tr></thead><tbody>${bp.map(b => `<tr><td>${b.name}</td><td class="num ${cls(b.margin_bp)}">${sg(b.margin_bp)}</td><td class="num ${cls(b.annual_pct)}">${sg(b.annual_pct, 2)}%</td><td class="num">${isN(b.breakeven) ? (b.breakeven / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' млн' : 'нет'}</td></tr>`).join('')}</tbody></table>`;
+  const BPN = ['Базовый', 'издержки x2', 'сделок /2'];
+  $('#bp').innerHTML = `<table class="mini"><thead><tr><th>Тест</th><th>Маржа, б.п.</th><th>Годовых</th><th>Безубыток, ₽</th></tr></thead><tbody>${bp.map((b, i) => `<tr><td>${BPN[i] || b.name}</td><td class="num ${cls(b.margin_bp)}">${sg(b.margin_bp)}</td><td class="num ${cls(b.annual_pct)}">${sg(b.annual_pct, 2)}%</td><td class="num">${isN(b.breakeven) ? (b.breakeven / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + ' млн' : 'нет'}</td></tr>`).join('')}</tbody></table>`;
   const pm = PE.paramMap(r._P, fit, test, s), zi = [1.5, 2.0, 2.5], zo = [0, 0.5, 1];
   const all = pm.flat().filter(isN), amax = Math.max(1e-9, ...all.map(Math.abs));
   $('#pmap').innerHTML = `<table class="mini heat"><thead><tr><th>z_in \\ z_out</th>${zo.map(v => `<th style="text-align:center">${nf(v, 1)}</th>`).join('')}</tr></thead><tbody>${pm.map((row, i) => `<tr><td>${nf(zi[i], 1)}</td>${row.map((v, j) => { const a = Math.abs(v) / amax * 0.35, cur = zi[i] === s.z_in && zo[j] === s.z_out; return `<td style="background:${v >= 0 ? `rgba(63,180,124,${a})` : `rgba(226,87,76,${a})`};${cur ? 'outline:1px solid var(--accent);' : ''}">${sg(v, 1)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
